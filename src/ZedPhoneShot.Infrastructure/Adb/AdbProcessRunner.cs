@@ -108,7 +108,10 @@ public sealed class AdbProcessRunner : IAdbProcessRunner, IDisposable
             {
                 while (true)
                 {
-                    var read = await process.StandardOutput.ReadAsync(buffer, cancellationToken).ConfigureAwait(false);
+                    // A read already waiting on a process pipe ignores its token on Windows, so the wait is
+                    // abandoned instead; killing the client below then releases the read.
+                    var read = await process.StandardOutput.ReadAsync(buffer, CancellationToken.None).AsTask()
+                        .WaitAsync(cancellationToken).ConfigureAwait(false);
                     if (read == 0) break;
                     output(new string(buffer, 0, read));
                 }

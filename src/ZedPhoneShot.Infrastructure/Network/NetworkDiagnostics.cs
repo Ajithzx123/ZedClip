@@ -2,7 +2,6 @@ using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
-using Microsoft.CSharp.RuntimeBinder;
 using Microsoft.Extensions.Logging;
 using ZedPhoneShot.Core.Diagnostics;
 
@@ -65,20 +64,22 @@ public sealed partial class NetworkInspector(ILogger<NetworkInspector> logger) :
             manager = type is null ? null : Activator.CreateInstance(type);
             if (manager is null) return result;
 
-            foreach (dynamic connection in ((dynamic)manager).GetNetworkConnections())
+            var connections = ((INetworkListManager)manager).GetNetworkConnections();
+            while (connections.Next(1, out var connection, out var fetched) == 0 && fetched == 1)
             {
-                Guid adapter = connection.GetAdapterId();
-                int category = connection.GetNetwork().GetCategory();
-                result[adapter] = category switch
+                result[connection.GetAdapterId()] = connection.GetNetwork().GetCategory() switch
                 {
                     0 => NetworkCategory.Public,
                     1 => NetworkCategory.Private,
                     2 => NetworkCategory.Domain,
                     _ => NetworkCategory.Unknown,
                 };
+                Marshal.ReleaseComObject(connection);
             }
+
+            Marshal.ReleaseComObject(connections);
         }
-        catch (Exception ex) when (ex is COMException or InvalidCastException or RuntimeBinderException
+        catch (Exception ex) when (ex is COMException or InvalidCastException or ArgumentException
                                        or NotSupportedException or System.Reflection.TargetInvocationException)
         {
             logger.LogWarning(ex, "Could not read the Windows network profiles");

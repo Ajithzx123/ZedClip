@@ -72,6 +72,8 @@ public static class SettingsValidator
             ProcessedEntriesPerDevice = entries,
             NetworkDebounceSeconds = InRange(a.NetworkDebounceSeconds, d.NetworkDebounceSeconds, nameof(a.NetworkDebounceSeconds), 0.5),
             AdbServerPort = port,
+            ClipboardRetryCount = Math.Clamp(a.ClipboardRetryCount, 0, 100),
+            ClipboardRetryDelayMilliseconds = Math.Clamp(a.ClipboardRetryDelayMilliseconds, 10, 2000),
             RepeatedNotificationWindowSeconds = InRange(a.RepeatedNotificationWindowSeconds, d.RepeatedNotificationWindowSeconds, nameof(a.RepeatedNotificationWindowSeconds), 1),
         };
 

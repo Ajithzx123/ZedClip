@@ -40,6 +40,19 @@ public class InfrastructureTests
         Assert.True(watch.Elapsed < TimeSpan.FromSeconds(15));
     }
 
+    /// <summary>Regression: exiting hung for 30 seconds because a silent "track-devices" ignored cancellation.</summary>
+    [Fact]
+    public async Task Cancelling_a_silent_long_running_command_returns_promptly()
+    {
+        using var runner = new AdbProcessRunner(new FakeSettings(), NullLogger<AdbProcessRunner>.Instance);
+        using var cancel = new CancellationTokenSource(500);
+        var watch = Stopwatch.StartNew();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => runner
+            .StreamAsync(Cmd, ["/c", "ping -n 20 127.0.0.1 >nul"], _ => { }, cancel.Token)
+            .WaitAsync(TimeSpan.FromSeconds(15)));
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(8), watch.Elapsed.ToString());
+    }
+
     [Fact]
     public async Task Missing_adb_is_reported()
     {

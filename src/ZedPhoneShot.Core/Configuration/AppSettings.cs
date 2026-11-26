@@ -49,4 +49,6 @@ public sealed record AdvancedSettings
     public double NetworkDebounceSeconds { get; init; } = 3;
     public int AdbServerPort { get; init; } = 5037;
     public double RepeatedNotificationWindowSeconds { get; init; } = 60;
+    public int ClipboardRetryCount { get; init; } = 10;
+    public int ClipboardRetryDelayMilliseconds { get; init; } = 100;
 }
