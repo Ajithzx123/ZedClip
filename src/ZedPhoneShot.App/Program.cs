@@ -3,9 +3,12 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Serilog;
 using ZedPhoneShot.App.Clipboard;
+using ZedPhoneShot.App.Dialogs;
 using ZedPhoneShot.App.Notifications;
 using ZedPhoneShot.App.Tray;
+using ZedPhoneShot.App.Windows;
 using ZedPhoneShot.Core.Notifications;
+using ZedPhoneShot.Core.Pairing;
 using ZedPhoneShot.Core.Screenshots;
 using ZedPhoneShot.Infrastructure;
 using ZedPhoneShot.Infrastructure.Storage;
@@ -76,7 +79,12 @@ internal static class Program
             .AddSingleton<Shell>()
             .AddSingleton<IClipboardService, ClipboardService>()
             .AddSingleton<INotificationService, ToastNotificationService>()
+            // Windows are created outside the container's tracking, so that closed ones can be collected.
+            .AddSingleton<Func<ConnectDialog>>(p => () => ActivatorUtilities.CreateInstance<ConnectDialog>(p))
+            .AddSingleton<Func<SettingsDialog>>(p => () => ActivatorUtilities.CreateInstance<SettingsDialog>(p))
             .AddSingleton<TrayApplication>()
+            .AddSingleton<PowerAndSessionMonitor>()
+            .AddHostedService(p => p.GetRequiredService<PowerAndSessionMonitor>())
             .AddHostedService<SyncWorker>();
 
         using var host = builder.Build();
@@ -84,6 +92,8 @@ internal static class Program
         var tray = host.Services.GetRequiredService<TrayApplication>();
         var notifications = host.Services.GetRequiredService<INotificationService>();
         var logger = host.Services.GetRequiredService<ILogger<SingleInstance>>();
+        var pairing = host.Services.GetRequiredService<PairingService>();
+        host.Services.GetRequiredService<PowerAndSessionMonitor>().SessionEnding += tray.RequestExit;
 
         host.Start();
         var listener = Task.Run(() => Core.Common.Supervisor.RunAsync("single instance",
@@ -101,6 +111,7 @@ internal static class Program
         finally
         {
             Log.Information("ZedPhoneShot exiting");
+            pairing.Cancel();
             tray.Dispose();
             shutdown.Cancel();
             // Run the shutdown off the UI thread so that nothing waits on a stopped message loop.

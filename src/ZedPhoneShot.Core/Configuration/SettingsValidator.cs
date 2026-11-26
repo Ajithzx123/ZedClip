@@ -67,6 +67,7 @@ public static class SettingsValidator
             PairingSessionTimeoutSeconds = InRange(a.PairingSessionTimeoutSeconds, d.PairingSessionTimeoutSeconds, nameof(a.PairingSessionTimeoutSeconds), 10),
             PairingPollSeconds = InRange(a.PairingPollSeconds, d.PairingPollSeconds, nameof(a.PairingPollSeconds), 0.5),
             DevicePollFallbackSeconds = InRange(a.DevicePollFallbackSeconds, d.DevicePollFallbackSeconds, nameof(a.DevicePollFallbackSeconds), 1),
+            MdnsFallbackListenSeconds = InRange(a.MdnsFallbackListenSeconds, d.MdnsFallbackListenSeconds, nameof(a.MdnsFallbackListenSeconds), 0.2),
             DeviceRefreshSeconds = InRange(a.DeviceRefreshSeconds, d.DeviceRefreshSeconds, nameof(a.DeviceRefreshSeconds), 5),
             MissingFolderRecheckSeconds = InRange(a.MissingFolderRecheckSeconds, d.MissingFolderRecheckSeconds, nameof(a.MissingFolderRecheckSeconds), 1),
             ProcessedEntriesPerDevice = entries,

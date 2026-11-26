@@ -3,9 +3,12 @@ using ZedPhoneShot.Core.Adb;
 using ZedPhoneShot.Core.Configuration;
 using ZedPhoneShot.Core.Connection;
 using ZedPhoneShot.Core.Diagnostics;
+using ZedPhoneShot.Core.Pairing;
 using ZedPhoneShot.Core.Screenshots;
+using ZedPhoneShot.Core.Startup;
 using ZedPhoneShot.Infrastructure.Adb;
 using ZedPhoneShot.Infrastructure.Network;
+using ZedPhoneShot.Infrastructure.Startup;
 using ZedPhoneShot.Infrastructure.Storage;
 
 namespace ZedPhoneShot.Infrastructure;
@@ -29,7 +32,12 @@ public static class ServiceRegistration
         .AddSingleton<AdbLocator>()
         .AddSingleton<IAdbLocator>(p => p.GetRequiredService<AdbLocator>())
         .AddSingleton<IAdbInstallationProvider>(p => p.GetRequiredService<AdbLocator>())
+        .AddSingleton<IMdnsBrowser, MdnsBrowser>()
         .AddSingleton<IAdbService, AdbService>()
+        .AddSingleton<PairingCredentialGenerator>()
+        .AddSingleton<IPairingHost>(p => p.GetRequiredService<DeviceConnectionManager>())
+        .AddSingleton<PairingService>()
+        .AddSingleton<IStartupRegistration, StartupRegistration>()
         .AddSingleton<IDeviceTracker, DeviceTracker>()
         .AddSingleton<INetworkInspector, NetworkInspector>()
         .AddSingleton<IConnectionDiagnostics, NetworkDiagnostics>()

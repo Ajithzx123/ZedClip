@@ -1,0 +1,3 @@
+List of devices attached
+adb-ecf039d5-Ql5PZX._adb-tls-connect._tcp device product:RMX2170 model:RMX2170 device:RMX2170L1 transport_id:1
+

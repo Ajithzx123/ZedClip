@@ -87,4 +87,7 @@ public interface IAdbLocator
 
     /// <summary>Re-inspects the running server and installed copies.</summary>
     Task<AdbSelectionResult> RefreshAsync(CancellationToken cancellationToken);
+
+    /// <summary>Why a user-chosen adb.exe cannot be used, or null if it can.</summary>
+    Task<string?> CheckOverrideAsync(string path, CancellationToken cancellationToken);
 }

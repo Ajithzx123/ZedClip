@@ -85,8 +85,10 @@ public static class FailureClassifier
                 ? "the router, client isolation, a firewall or a VPN"
                 : "this PC's Mobile Hotspot, Windows Firewall or a VPN";
             return Decorate(new(FailureKind.MdnsBlind,
-                $"Automatic discovery (mDNS) sees no devices at all. It may be blocked by {where}. " +
-                "Use manual pairing with the IP address and port shown on the phone."), networks);
+                "Automatic discovery (mDNS) sees no devices at all, through ADB or ZedPhoneShot's own query. " +
+                $"Keep the phone's screen on; otherwise it may be blocked by {where}. If it keeps happening, restart " +
+                "the ADB server (adb kill-server, then adb start-server; this disconnects other ADB tools). " +
+                "You can always use manual pairing with the IP address and port shown on the phone."), networks);
         }
 
         if (facts.Operation is FailedOperation.PairingDiscovery)

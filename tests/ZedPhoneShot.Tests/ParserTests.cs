@@ -60,8 +60,38 @@ public class ParserTests
         Assert.Contains("mdns daemon version", Fixture("mdns-check-37.txt"));
     }
 
-    // Not captured yet: adb on the test machine currently discovers no services. These follow adb's usual
-    // "instance<tab>type<tab>address:port" layout and must be replaced or joined by real output.
+    [Fact]
+    public void Real_mdns_connect_service()
+    {
+        var service = Assert.Single(AdbOutputParser.ParseMdnsServices(Fixture("mdns-services-connect-37.txt")));
+        Assert.Equal("adb-ecf039d5-Ql5PZX", service.InstanceName);
+        Assert.Equal(MdnsService.ConnectType, service.ServiceType);
+        Assert.Equal("192.168.137.31:38041", service.Endpoint);
+        Assert.True(ZedPhoneShot.Core.Connection.DeviceIdentity.InstanceMatches(service.InstanceName, "ecf039d5"));
+    }
+
+    [Fact]
+    public void Real_device_list_with_an_mdns_serial()
+    {
+        var device = Assert.Single(AdbOutputParser.ParseDevices(Fixture("devices-l-mdns-37.txt")));
+        Assert.Equal("adb-ecf039d5-Ql5PZX._adb-tls-connect._tcp", device.Serial);
+        Assert.Equal(AdbTransport.Mdns, device.Transport);
+        Assert.Equal("ecf039d5", ZedPhoneShot.Core.Connection.DeviceIdentity.FromSerial(device.Serial));
+    }
+
+    /// <summary>Captured while the phone showed "Pair device with pairing code": its own port, same instance name.</summary>
+    [Fact]
+    public void Real_mdns_pairing_service()
+    {
+        var services = AdbOutputParser.ParseMdnsServices(Fixture("mdns-services-pairing-37.txt"));
+        var pairing = Assert.Single(services, s => s.ServiceType == MdnsService.PairingType);
+        var connect = Assert.Single(services, s => s.ServiceType == MdnsService.ConnectType);
+        Assert.Equal("192.168.137.31:42253", pairing.Endpoint);
+        Assert.Equal("192.168.137.31:38041", connect.Endpoint);
+        Assert.Equal(connect.InstanceName, pairing.InstanceName);
+    }
+
+    // Variants of the "instance<tab>type<tab>address:port" layout.
     [Theory]
     [InlineData("adb-abc-XyZ\t_adb-tls-connect._tcp\t192.168.1.4:37011")]
     [InlineData("adb-abc-XyZ   _adb-tls-connect._tcp.   192.168.1.4:37011  ")]
@@ -110,6 +140,10 @@ public class ParserTests
         Assert.Equal(outcome, result.Outcome);
         Assert.Equal(guid, result.Guid);
     }
+
+    [Fact]
+    public void Real_pair_output_for_a_closed_port() => Assert.Equal(
+        PairOutcome.Refused, AdbOutputParser.ParsePair(Fixture("pair-closed-port-37.txt")).Outcome);
 
     private static readonly string[] Folders = ["/sdcard/DCIM/Screenshots", "/sdcard/Pictures/Screenshots"];
 

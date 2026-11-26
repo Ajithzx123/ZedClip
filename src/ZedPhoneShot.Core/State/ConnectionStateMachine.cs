@@ -25,12 +25,9 @@ public sealed class ConnectionStateMachine(ILogger logger)
     {
         [ConnectionState.AdbNotFound] = [ConnectionState.NoDevice, ConnectionState.Suspended, ConnectionState.Error],
         [ConnectionState.NoDevice] = AllExcept(),
-        [ConnectionState.Pairing] =
-        [
-            ConnectionState.AdbNotFound, ConnectionState.NoDevice, ConnectionState.Connecting,
-            ConnectionState.Connected, ConnectionState.Suspended, ConnectionState.Error,
-        ],
-        [ConnectionState.Connecting] = AllExcept(ConnectionState.Pairing),
+        // Leaving pairing, the state is whatever the phone's real state turns out to be.
+        [ConnectionState.Pairing] = AllExcept(),
+        [ConnectionState.Connecting] = AllExcept(),
         [ConnectionState.Connected] = AllExcept(),
         [ConnectionState.Unauthorized] = AllExcept(),
         [ConnectionState.Offline] = AllExcept(),

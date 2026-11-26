@@ -41,6 +41,9 @@ public sealed record AdvancedSettings
     public double PairingPollSeconds { get; init; } = 1;
     public double DevicePollFallbackSeconds { get; init; } = 3;
 
+    /// <summary>How long the app's own mDNS query listens when adb's discovery lists nothing.</summary>
+    public double MdnsFallbackListenSeconds { get; init; } = 1;
+
     /// <summary>Safety re-check of the device list even while device tracking is healthy.</summary>
     public double DeviceRefreshSeconds { get; init; } = 30;
 

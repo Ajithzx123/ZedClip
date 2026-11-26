@@ -5,6 +5,8 @@ using ZedPhoneShot.Core.Adb;
 using ZedPhoneShot.Core.Configuration;
 using ZedPhoneShot.Core.Screenshots;
 using ZedPhoneShot.Infrastructure.Adb;
+using ZedPhoneShot.Infrastructure.Network;
+using ZedPhoneShot.Infrastructure.Startup;
 using ZedPhoneShot.Infrastructure.Storage;
 using ZedPhoneShot.Tests.Fakes;
 
@@ -77,8 +79,81 @@ public class InfrastructureTests
     [Fact]
     public async Task Disconnect_without_a_target_is_refused()
     {
-        var service = new AdbService(new ScriptedRunner(_ => ""), new FakeProvider(), new FakeSettings());
+        var service = Service(_ => "", new FakeBrowser());
         await Assert.ThrowsAsync<ArgumentException>(() => service.DisconnectAsync("  ", default));
+    }
+
+    [Fact]
+    public async Task Own_discovery_is_used_only_when_adb_lists_nothing()
+    {
+        var browser = new FakeBrowser();
+        browser.Services.Add(new("adb-own", MdnsService.ConnectType, "10.0.0.9", 1));
+
+        var empty = Service(_ => "List of discovered mdns services\n", browser);
+        Assert.Equal("adb-own", Assert.Single(await empty.GetMdnsServicesAsync(default)).InstanceName);
+        Assert.Equal(1, browser.Calls);
+
+        var listing = Service(_ => "adb-adb\t_adb-tls-connect._tcp\t10.0.0.2:5\n", browser);
+        Assert.Equal("adb-adb", Assert.Single(await listing.GetMdnsServicesAsync(default)).InstanceName);
+        Assert.Equal(1, browser.Calls);
+    }
+
+    [Fact]
+    public async Task Locator_explains_why_a_chosen_adb_is_refused()
+    {
+        using var folder = new TempFolder();
+        var server = Touch(folder, "server");
+        var chosen = Touch(folder, "chosen");
+        var runner = new ScriptedRunner(path => path == server ? "Version 37.0.0" : "Version 34.0.0");
+        var inspector = new FakeInspector { Owner = new PortOwner(42, server) };
+        using var locator = new AdbLocator(inspector, new FakeFinder(), runner, new FakeSettings(), NullLogger<AdbLocator>.Instance);
+
+        Assert.Contains("restart the shared server", await locator.CheckOverrideAsync(chosen, default));
+        Assert.Null(await locator.CheckOverrideAsync(server, default));
+        Assert.Contains("not found", await locator.CheckOverrideAsync(chosen + "x", default));
+        inspector.Owner = null;
+        Assert.Null(await locator.CheckOverrideAsync(chosen, default));
+    }
+
+    [Fact]
+    public void Start_with_windows_adds_repairs_and_removes_its_entry()
+    {
+        const string key = @"Software\ZedPhoneShot.Tests\Run";
+        try
+        {
+            var startup = new StartupRegistration(NullLogger<StartupRegistration>.Instance, key);
+            string? Value()
+            {
+                using var run = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(key);
+                return run?.GetValue("ZedPhoneShot") as string;
+            }
+
+            Assert.True(startup.Apply(true, @"C:\old\ZedPhoneShot.exe"));
+            Assert.Equal("\"C:\\old\\ZedPhoneShot.exe\" --minimized", Value());
+            Assert.True(startup.Apply(true, @"D:\new\ZedPhoneShot.exe"));
+            Assert.Contains(@"D:\new", Value());
+            Assert.True(startup.Apply(false, @"D:\new\ZedPhoneShot.exe"));
+            Assert.Null(Value());
+        }
+        finally
+        {
+            Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(@"Software\ZedPhoneShot.Tests", throwOnMissingSubKey: false);
+        }
+    }
+
+    private static AdbService Service(Func<string, string> output, IMdnsBrowser browser) => new(
+        new ScriptedRunner(output), new FakeProvider(), new FakeSettings(), browser, NullLogger<AdbService>.Instance);
+
+    private sealed class FakeBrowser : IMdnsBrowser
+    {
+        public List<MdnsService> Services { get; } = [];
+        public int Calls { get; private set; }
+
+        public Task<IReadOnlyList<MdnsService>> BrowseAsync(CancellationToken cancellationToken)
+        {
+            Calls++;
+            return Task.FromResult<IReadOnlyList<MdnsService>>(Services);
+        }
     }
 
     [Fact]

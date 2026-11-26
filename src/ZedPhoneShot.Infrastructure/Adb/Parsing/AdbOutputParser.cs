@@ -110,7 +110,8 @@ public static partial class AdbOutputParser
         {
             _ when Has(message, "wrong password", "wrong pairing code", "rejected", "connection was dropped") =>
                 PairOutcome.WrongCodeOrRejected,
-            _ when Has(message, "refused", "10061") => PairOutcome.Refused,
+            // adb 37 reports a closed pairing port only as a "protocol fault".
+            _ when Has(message, "refused", "10061", "protocol fault") => PairOutcome.Refused,
             _ when Has(message, "timed out", "timeout", "10060") => PairOutcome.TimedOut,
             _ when Has(message, "unreachable", "no route", "10051", "10065", "unable to start pairing client") =>
                 PairOutcome.Unreachable,

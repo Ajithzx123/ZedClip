@@ -72,8 +72,14 @@ internal sealed class FakeAdb : IAdbService
         return Task.CompletedTask;
     }
 
-    public Task<PairResult> PairAsync(string endpoint, string password, CancellationToken cancellationToken) =>
-        Task.FromResult(new PairResult(PairOutcome.Failed, "not used"));
+    public List<(string, string)> Pairs { get; } = [];
+    public Func<string, string, PairResult> OnPair { get; set; } = (_, _) => new(PairOutcome.Failed, "not configured");
+
+    public Task<PairResult> PairAsync(string endpoint, string password, CancellationToken cancellationToken)
+    {
+        Pairs.Add((endpoint, password));
+        return Task.FromResult(OnPair(endpoint, password));
+    }
 
     public Task<bool> IsMdnsAvailableAsync(CancellationToken cancellationToken) => Task.FromResult(true);
 
@@ -87,6 +93,8 @@ internal sealed class FakeLocator : IAdbLocator
         new(new AdbInstallation(@"C:\adb\adb.exe", new Version(37, 0, 0), AdbSource.RunningServer));
 
     public Task<AdbSelectionResult> RefreshAsync(CancellationToken cancellationToken) => Task.FromResult(Current!);
+
+    public Task<string?> CheckOverrideAsync(string path, CancellationToken cancellationToken) => Task.FromResult<string?>(null);
 }
 
 internal sealed class IdleTracker : IDeviceTracker

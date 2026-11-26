@@ -1,13 +1,20 @@
 using System.Collections.Concurrent;
+using Microsoft.Extensions.Logging;
 using ZedPhoneShot.Core.Adb;
+using ZedPhoneShot.Core.Common;
 using ZedPhoneShot.Core.Configuration;
 using ZedPhoneShot.Infrastructure.Adb.Parsing;
+using ZedPhoneShot.Infrastructure.Network;
 
 namespace ZedPhoneShot.Infrastructure.Adb;
 
 /// <summary>Typed adb operations on top of the process runner.</summary>
-public sealed class AdbService(IAdbProcessRunner runner, IAdbInstallationProvider adb, ISettingsService settings) : IAdbService
+public sealed class AdbService(
+    IAdbProcessRunner runner, IAdbInstallationProvider adb, ISettingsService settings,
+    IMdnsBrowser browser, ILogger<AdbService> logger) : IAdbService
 {
+    private readonly RepeatLimiter _fallbackLog = new(TimeProvider.System, () => TimeSpan.FromMinutes(10));
+
     /// <summary>At most one listing per device at a time.</summary>
     private readonly ConcurrentDictionary<string, SemaphoreSlim> _listings = new(StringComparer.Ordinal);
 
@@ -98,11 +105,31 @@ public sealed class AdbService(IAdbProcessRunner runner, IAdbInstallationProvide
         return result.ExitCode == 0 && result.Combined.Contains("mdns daemon version", StringComparison.OrdinalIgnoreCase);
     }
 
+    /// <summary>adb's discovery, or the app's own query when adb lists nothing.</summary>
     public async Task<IReadOnlyList<MdnsService>> GetMdnsServicesAsync(CancellationToken cancellationToken)
     {
-        var result = await RunAsync(["mdns", "services"], Timeouts.DevicesTimeoutSeconds, cancellationToken).ConfigureAwait(false);
-        EnsureSuccess(result, "list mDNS services");
-        return AdbOutputParser.ParseMdnsServices(result.Output);
+        try
+        {
+            var result = await RunAsync(["mdns", "services"], Timeouts.DevicesTimeoutSeconds, cancellationToken)
+                .ConfigureAwait(false);
+            EnsureSuccess(result, "list mDNS services");
+            var listed = AdbOutputParser.ParseMdnsServices(result.Output);
+            if (listed.Count > 0) return listed;
+        }
+        catch (AdbException ex) when (ex.Failure is AdbFailure.CommandFailed or AdbFailure.TimedOut)
+        {
+            logger.LogDebug(ex, "adb mDNS discovery failed");
+        }
+
+        var own = await browser.BrowseAsync(cancellationToken).ConfigureAwait(false);
+        if (own.Count > 0 && _fallbackLog.ShouldEmit("fallback", out _))
+        {
+            logger.LogWarning(
+                "adb's mDNS discovery lists nothing, but a direct query found {Count} services. Using those. " +
+                "Restarting the ADB server (this disconnects other ADB tools) may repair adb's discovery.", own.Count);
+        }
+
+        return own;
     }
 
     private async Task<ProcessResult> RunAsync(string[] arguments, double timeoutSeconds, CancellationToken cancellationToken)

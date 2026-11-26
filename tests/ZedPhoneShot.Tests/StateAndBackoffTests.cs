@@ -26,7 +26,8 @@ public class StateAndBackoffTests
     [InlineData(ConnectionState.Suspended, ConnectionState.Connected, false)]
     [InlineData(ConnectionState.AdbNotFound, ConnectionState.Connected, false)]
     [InlineData(ConnectionState.Reconnecting, ConnectionState.Pairing, true)]
-    [InlineData(ConnectionState.Connecting, ConnectionState.Pairing, false)]
+    [InlineData(ConnectionState.Connecting, ConnectionState.Pairing, true)]
+    [InlineData(ConnectionState.Suspended, ConnectionState.Pairing, false)]
     public void Transitions_follow_the_table(ConnectionState from, ConnectionState to, bool allowed) =>
         Assert.Equal(allowed, ConnectionStateMachine.CanTransition(from, to));
 

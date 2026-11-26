@@ -4,6 +4,7 @@ using ZedPhoneShot.Core.Adb;
 using ZedPhoneShot.Core.Common;
 using ZedPhoneShot.Core.Configuration;
 using ZedPhoneShot.Core.Diagnostics;
+using ZedPhoneShot.Core.Pairing;
 using ZedPhoneShot.Core.State;
 
 namespace ZedPhoneShot.Core.Connection;
@@ -12,8 +13,9 @@ namespace ZedPhoneShot.Core.Connection;
 /// The single owner of the connection state. Public methods only queue a command; all state is changed by
 /// <see cref="TickAsync"/>, which one loop calls sequentially. Reconnection never pairs.
 /// </summary>
-public sealed class DeviceConnectionManager
+public sealed class DeviceConnectionManager : IPairingHost
 {
+    private bool _pairing;
     private readonly IAdbService _adb;
     private readonly IAdbLocator _locator;
     private readonly IDeviceTracker _tracker;
@@ -64,7 +66,23 @@ public sealed class DeviceConnectionManager
     public event Action<ConnectionStatus, ConnectionStatus>? StatusChanged;
     public event Action<ConnectionNotice>? Notice;
 
+    /// <summary>True after <see cref="Disconnect"/>, until the user reconnects or chooses a device.</summary>
+    public bool IsDisconnectedByUser =>
+        _userDisconnectedId is { } id && id == _settings.Current.LastDevice?.Id;
+
     public void DevicesChanged() => Post(() => { });
+
+    public void BeginPairing() => Post(() => _pairing = true);
+
+    public void EndPairing(SelectedDevice? paired) => Post(() =>
+    {
+        _pairing = false;
+        if (paired is null) return;
+        _settings.Update(s => s with { LastDevice = paired });
+        _userDisconnectedId = null;
+        _wasConnected = false;
+        ResetReconnect();
+    });
 
     public void SelectDevice(string id) => Post(() =>
     {
@@ -217,6 +235,13 @@ public sealed class DeviceConnectionManager
             var state = selection.Conflict ? ConnectionState.Error : ConnectionState.AdbNotFound;
             if (Status.State != state) Announce(ConnectionNoticeKind.ActionNeeded, selection.Error ?? "ADB not found.");
             Transition(new(state, selection.Error));
+            return;
+        }
+
+        if (_pairing)
+        {
+            // Pairing owns adb for now: no reconnect attempts.
+            Transition(new(ConnectionState.Pairing, "Pairing a phone", Status.DeviceId, Status.Model));
             return;
         }
 

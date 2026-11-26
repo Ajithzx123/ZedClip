@@ -47,6 +47,25 @@ public sealed class AdbLocator(
         }
     }
 
+    public async Task<string?> CheckOverrideAsync(string path, CancellationToken cancellationToken)
+    {
+        var expanded = Environment.ExpandEnvironmentVariables(path.Trim().Trim('"'));
+        var version = await VersionOfAsync(expanded, cancellationToken).ConfigureAwait(false);
+        if (version is null) return $"{expanded} was not found or is not a working adb.exe.";
+
+        if (FindServer() is not { } owner) return null;
+        var serverVersion = owner.ExecutablePath is null
+            ? null
+            : await VersionOfAsync(owner.ExecutablePath, cancellationToken).ConfigureAwait(false);
+        if (serverVersion is null)
+            return "The running ADB server's version cannot be read, so another adb.exe cannot be checked against it.";
+        return serverVersion == version
+            ? null
+            : AdbSelector.DescribeMismatch(
+                new(expanded, version, AdbSource.SettingsOverride),
+                new(owner.ProcessId, owner.ExecutablePath, serverVersion));
+    }
+
     public async Task<AdbInstallation> RequireAsync(CancellationToken cancellationToken)
     {
         var detection = _detection;
