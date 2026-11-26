@@ -1,0 +1,6 @@
+M|/sdcard/DCIM/Screenshots
+D|/sdcard/Pictures/Screenshots
+F|773984|1794758951|/sdcard/Pictures/Screenshots/Screenshot_2026-11-15-21-39-10-82_1c337646f29875672b5a61192b9010f9.jpg
+F|257970|1795058438|/sdcard/Pictures/Screenshots/Screenshot_2026-11-19-08-50-38-00_e307a3f9df9f380ebaf106e1dc980bb6.jpg
+F|662216|1795190709|/sdcard/Pictures/Screenshots/Screenshot_2026-11-20-21-35-09-28_484d7c087a2420f945c7eefbebfec38e.jpg
+Z|end
