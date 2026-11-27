@@ -71,6 +71,24 @@ public sealed class ClipboardService : IClipboardService, IDisposable
         if (!_thread.Join(TimeSpan.FromSeconds(5))) _logger.LogWarning("The clipboard thread did not stop in time");
     }
 
+    /// <summary>A device-independent bitmap is a BMP file without its 14-byte file header.</summary>
+    private static MemoryStream ToDib(Image image)
+    {
+        const int FileHeaderLength = 14;
+
+        // 24 bits per pixel: screenshots are opaque, and some programs misread an alpha channel here.
+        using var bitmap = new Bitmap(image.Width, image.Height, PixelFormat.Format24bppRgb);
+        using (var graphics = Graphics.FromImage(bitmap))
+        {
+            graphics.Clear(Color.White);
+            graphics.DrawImage(image, new Rectangle(0, 0, image.Width, image.Height));
+        }
+
+        using var file = new MemoryStream();
+        bitmap.Save(file, ImageFormat.Bmp);
+        return new MemoryStream(file.ToArray(), FileHeaderLength, (int)file.Length - FileHeaderLength, writable: false);
+    }
+
     private bool Copy(string path)
     {
         try
@@ -79,14 +97,16 @@ public sealed class ClipboardService : IClipboardService, IDisposable
             var bytes = File.ReadAllBytes(path);
             using var source = new MemoryStream(bytes);
             using var image = Image.FromStream(source);
-            using var bitmap = new Bitmap(image);
             using var png = new MemoryStream();
             if (bytes.AsSpan().StartsWith(PngSignature)) png.Write(bytes);
-            else bitmap.Save(png, ImageFormat.Png);
+            else image.Save(png, ImageFormat.Png);
             png.Position = 0;
+            using var dib = ToDib(image);
 
             var data = new DataObject();
-            data.SetImage(bitmap); // CF_BITMAP and CF_DIB for most applications.
+            // CF_DIB, from which Windows supplies CF_BITMAP on request. Passing a Bitmap object instead leaks one
+            // GDI bitmap, the size of the whole image, on every copy.
+            data.SetData(DataFormats.Dib, autoConvert: false, dib);
             data.SetData("PNG", autoConvert: false, png); // Full quality for those that prefer PNG.
 
             var advanced = _settings.Current.Advanced;

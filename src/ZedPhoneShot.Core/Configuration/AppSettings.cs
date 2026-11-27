@@ -15,6 +15,9 @@ public sealed record AppSettings
     public bool AutoCopyToClipboard { get; init; } = true;
     public bool NotificationsEnabled { get; init; } = true;
     public bool DownloadExistingOnFirstConnect { get; init; }
+
+    /// <summary>Search the phone's last address for its new port when discovery announces nothing.</summary>
+    public bool FindChangedPort { get; init; } = true;
     public string AdbPathOverride { get; init; } = "";
     public SelectedDevice? LastDevice { get; init; }
     public bool StartWithWindows { get; init; }
@@ -54,4 +57,14 @@ public sealed record AdvancedSettings
     public double RepeatedNotificationWindowSeconds { get; init; } = 60;
     public int ClipboardRetryCount { get; init; } = 10;
     public int ClipboardRetryDelayMilliseconds { get; init; } = 100;
+
+    // Android picks wireless debugging ports from the Linux ephemeral range.
+    public int PortSearchFirstPort { get; init; } = 30000;
+    public int PortSearchLastPort { get; init; } = 61000;
+    public int PortSearchConcurrency { get; init; } = 256;
+    public int PortSearchProbeMilliseconds { get; init; } = 1000;
+    public double PortSearchMaxSeconds { get; init; } = 45;
+
+    /// <summary>Waits between searches for the same lost phone; the last one repeats.</summary>
+    public IReadOnlyList<double> PortSearchRepeatSeconds { get; init; } = [60, 300, 900];
 }

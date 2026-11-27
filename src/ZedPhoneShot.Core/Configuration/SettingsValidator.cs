@@ -54,8 +54,27 @@ public static class SettingsValidator
             port = d.AdbServerPort;
         }
 
+        var firstPort = a.PortSearchFirstPort;
+        var lastPort = a.PortSearchLastPort;
+        if (firstPort < 1 || lastPort > 65535 || firstPort > lastPort)
+        {
+            problems.Add("The port search range is invalid.");
+            (firstPort, lastPort) = (d.PortSearchFirstPort, d.PortSearchLastPort);
+        }
+
+        var searchWaits = (a.PortSearchRepeatSeconds ?? []).Where(s => double.IsFinite(s) && s >= 10 && s <= 86400).ToList();
+        if (searchWaits.Count == 0 || searchWaits.Count != a.PortSearchRepeatSeconds!.Count)
+            problems.Add("Waits between port searches must be at least 10 seconds.");
+        if (searchWaits.Count == 0) searchWaits = [.. d.PortSearchRepeatSeconds];
+
         var advanced = a with
         {
+            PortSearchFirstPort = firstPort,
+            PortSearchLastPort = lastPort,
+            PortSearchConcurrency = Math.Clamp(a.PortSearchConcurrency, 1, 1024),
+            PortSearchProbeMilliseconds = Math.Clamp(a.PortSearchProbeMilliseconds, 100, 10_000),
+            PortSearchMaxSeconds = InRange(a.PortSearchMaxSeconds, d.PortSearchMaxSeconds, nameof(a.PortSearchMaxSeconds), 5),
+            PortSearchRepeatSeconds = searchWaits,
             DevicesTimeoutSeconds = InRange(a.DevicesTimeoutSeconds, d.DevicesTimeoutSeconds, nameof(a.DevicesTimeoutSeconds), 1),
             ShellTimeoutSeconds = InRange(a.ShellTimeoutSeconds, d.ShellTimeoutSeconds, nameof(a.ShellTimeoutSeconds), 1),
             PullTimeoutSeconds = InRange(a.PullTimeoutSeconds, d.PullTimeoutSeconds, nameof(a.PullTimeoutSeconds), 5),

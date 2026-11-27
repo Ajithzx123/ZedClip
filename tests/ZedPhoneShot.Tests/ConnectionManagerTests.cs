@@ -14,6 +14,7 @@ public class ConnectionManagerTests
     private readonly FakeAdb _adb = new();
     private readonly FakeSettings _settings;
     private readonly FakeLocator _locator = new();
+    private readonly FakePortFinder _ports = new();
     private readonly DeviceConnectionManager _manager;
     private readonly List<ConnectionNoticeKind> _notices = [];
 
@@ -21,7 +22,7 @@ public class ConnectionManagerTests
     {
         _settings = new FakeSettings(new AppSettings { LastDevice = new SelectedDevice("abc123", "Pixel", Endpoint) });
         _manager = new DeviceConnectionManager(_adb, _locator, new IdleTracker(), _settings,
-            new FakeDiagnostics(), _time, NullLogger<DeviceConnectionManager>.Instance);
+            new FakeDiagnostics(), _ports, _time, NullLogger<DeviceConnectionManager>.Instance);
         _manager.Notice += n => _notices.Add(n.Kind);
     }
 
@@ -43,6 +44,167 @@ public class ConnectionManagerTests
         _adb.OnConnect = _ => new(ConnectOutcome.Connected, "connected to x");
         await Tick();
         Assert.NotEqual(ConnectionState.Connected, _manager.Status.State);
+    }
+
+    private void OnlyPort(int port, string id) => _adb.OnConnect = endpoint =>
+    {
+        if (!endpoint.EndsWith($":{port}", StringComparison.Ordinal)) return new(ConnectOutcome.Refused, "refused");
+        _adb.AddDevice(endpoint, id);
+        return new(ConnectOutcome.Connected, "ok");
+    };
+
+    [Fact]
+    public async Task A_changed_port_that_is_not_announced_is_found_and_remembered()
+    {
+        _ports.Open.AddRange([38041, 40000, 43299]);
+        OnlyPort(43299, "abc123");
+
+        await Tick();
+
+        Assert.Equal(["192.168.137.31"], _ports.Searched);
+        Assert.Equal([Endpoint, "192.168.137.31:40000", "192.168.137.31:43299"], _adb.Connects);
+        // The unrelated open port leaves nothing behind in adb.
+        Assert.Equal(["192.168.137.31:40000"], _adb.Disconnects);
+        Assert.Equal(ConnectionState.Connected, _manager.Status.State);
+        Assert.Equal("192.168.137.31:43299", _settings.Current.LastDevice!.LastEndpoint);
+    }
+
+    [Fact]
+    public async Task Another_device_found_by_the_search_is_not_kept()
+    {
+        _ports.Open.Add(43299);
+        OnlyPort(43299, "stranger");
+
+        await Tick();
+
+        Assert.Equal(["192.168.137.31:43299"], _adb.Disconnects);
+        Assert.NotEqual(ConnectionState.Connected, _manager.Status.State);
+        Assert.Equal(Endpoint, _settings.Current.LastDevice!.LastEndpoint);
+    }
+
+    /// <summary>Found live: adb retried a non-debugging port several times a second until disconnected.</summary>
+    [Theory]
+    [InlineData(ConnectOutcome.Connected)]
+    [InlineData(ConnectOutcome.AlreadyConnected)]
+    [InlineData(ConnectOutcome.Failed)]
+    [InlineData(ConnectOutcome.TimedOut)]
+    public async Task Every_unsuccessful_searched_port_is_removed_from_adb(ConnectOutcome outcome)
+    {
+        _ports.Open.Add(46888);
+        _adb.OnConnect = endpoint =>
+        {
+            if (endpoint == Endpoint) return new(ConnectOutcome.Refused, "refused");
+            if (outcome is ConnectOutcome.Connected or ConnectOutcome.AlreadyConnected)
+                _adb.AddDevice(endpoint, "?", AdbDeviceState.Offline);
+            return new(outcome, "x");
+        };
+
+        await Tick();
+
+        Assert.Equal(["192.168.137.31:46888"], _adb.Disconnects);
+        Assert.Empty(_adb.Devices);
+    }
+
+    [Fact]
+    public async Task Searches_are_spaced_out_and_a_user_reconnect_searches_at_once()
+    {
+        for (var i = 0; i < 10; i++)
+        {
+            await Tick();
+            _time.Advance(20);
+        }
+
+        // At once, then after 60 s; the next is 300 s later.
+        Assert.Equal(2, _ports.Searched.Count);
+        Assert.True(_adb.Connects.Count >= 5);
+
+        _manager.ReconnectNow();
+        await Tick();
+        Assert.Equal(3, _ports.Searched.Count);
+    }
+
+    [Theory]
+    [InlineData(ConnectOutcome.TimedOut)]
+    [InlineData(ConnectOutcome.Unreachable)]
+    public async Task A_phone_that_does_not_answer_is_not_searched(ConnectOutcome outcome)
+    {
+        _adb.OnConnect = _ => new(outcome, "no");
+        await Tick();
+        Assert.Empty(_ports.Searched);
+    }
+
+    [Fact]
+    public async Task No_search_when_the_port_is_announced_or_the_setting_is_off()
+    {
+        _adb.Services.Add(new("adb-abc123-Qx", MdnsService.ConnectType, "192.168.137.31", 45555));
+        await Tick();
+        Assert.Empty(_ports.Searched);
+
+        _adb.Services.Clear();
+        _settings.Update(s => s with { FindChangedPort = false });
+        _time.Advance(100);
+        await Tick();
+        Assert.Empty(_ports.Searched);
+    }
+
+    [Fact]
+    public async Task Disconnect_stops_a_running_search()
+    {
+        var finder = new BlockingFinder();
+        var manager = new DeviceConnectionManager(_adb, _locator, new IdleTracker(), _settings,
+            new FakeDiagnostics(), finder, _time, NullLogger<DeviceConnectionManager>.Instance);
+
+        var tick = manager.TickAsync(CancellationToken.None);
+        await finder.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        manager.Disconnect();
+        await tick.WaitAsync(TimeSpan.FromSeconds(5));
+
+        await manager.TickAsync(CancellationToken.None);
+        Assert.Equal(ConnectionState.NoDevice, manager.Status.State);
+    }
+
+    private sealed class BlockingFinder : IPortFinder
+    {
+        public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public async Task<IReadOnlyList<int>> FindOpenPortsAsync(string host, CancellationToken cancellationToken)
+        {
+            Started.SetResult();
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+            return [];
+        }
+    }
+
+    [Fact]
+    public async Task Repeated_reconnect_failures_are_not_logged_every_time()
+    {
+        var log = new Messages();
+        var manager = new DeviceConnectionManager(_adb, _locator, new IdleTracker(), _settings,
+            new FakeDiagnostics(), _ports, _time, log);
+
+        for (var i = 0; i < 8; i++)
+        {
+            await manager.TickAsync(CancellationToken.None);
+            _time.Advance(60);
+        }
+
+        Assert.True(_adb.Connects.Count >= 5);
+        Assert.Single(log.Information, m => m.Contains("failed ("));
+        Assert.True(log.Information.Count <= 4, string.Join("\n", log.Information));
+    }
+
+    private sealed class Messages : Microsoft.Extensions.Logging.ILogger<DeviceConnectionManager>
+    {
+        public List<string> Information { get; } = [];
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(Microsoft.Extensions.Logging.LogLevel logLevel) => true;
+
+        public void Log<TState>(Microsoft.Extensions.Logging.LogLevel logLevel,
+            Microsoft.Extensions.Logging.EventId eventId, TState state, Exception? exception,
+            Func<TState, Exception?, string> formatter)
+        {
+            if (logLevel >= Microsoft.Extensions.Logging.LogLevel.Information) Information.Add(formatter(state, exception));
+        }
     }
 
     [Fact]

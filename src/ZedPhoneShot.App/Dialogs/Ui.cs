@@ -3,13 +3,16 @@ namespace ZedPhoneShot.App.Dialogs;
 /// <summary>Shared pieces for the code-built windows, laid out so that they scale with the display DPI.</summary>
 internal static class Ui
 {
+    /// <summary>Shared for the life of the app: a form does not dispose a font assigned to it.</summary>
+    private static readonly Font DialogFont = new("Segoe UI", 9F);
+
     public static void Prepare(Form form, string title)
     {
         form.SuspendLayout();
         form.Text = title;
         form.AutoScaleDimensions = new SizeF(96, 96);
         form.AutoScaleMode = AutoScaleMode.Dpi;
-        form.Font = new Font("Segoe UI", 9F);
+        form.Font = DialogFont;
         form.StartPosition = FormStartPosition.CenterScreen;
         form.FormBorderStyle = FormBorderStyle.FixedSingle;
         form.MaximizeBox = false;

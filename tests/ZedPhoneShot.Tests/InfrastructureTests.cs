@@ -202,6 +202,42 @@ public class InfrastructureTests
     }
 
     [Fact]
+    public async Task Port_finder_reports_only_open_ports_and_does_so_quickly()
+    {
+        var listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+        listener.Start();
+        try
+        {
+            var port = ((System.Net.IPEndPoint)listener.LocalEndpoint).Port;
+            var first = Math.Max(1, port - 1000);
+            var finder = new TcpPortFinder(new FakeSettings(new AppSettings
+            {
+                Advanced = new AdvancedSettings { PortSearchFirstPort = first, PortSearchLastPort = Math.Min(65535, port + 1000) },
+            }), NullLogger<TcpPortFinder>.Instance);
+            var watch = Stopwatch.StartNew();
+
+            // Other programs may listen nearby, so only the expected port is required.
+            Assert.Contains(port, await finder.FindOpenPortsAsync("127.0.0.1", default));
+            // Refused connections must not be retried for seconds each.
+            Assert.True(watch.Elapsed < TimeSpan.FromSeconds(8), watch.Elapsed.ToString());
+        }
+        finally
+        {
+            listener.Stop();
+        }
+    }
+
+    [Theory]
+    [InlineData("192.168.137.31", true)]
+    [InlineData("10.1.2.3", true)]
+    [InlineData("172.16.0.1", true)]
+    [InlineData("172.32.0.1", false)]
+    [InlineData("8.8.8.8", false)]
+    [InlineData("192.169.0.1", false)]
+    public void Only_private_addresses_are_ever_searched(string address, bool local) =>
+        Assert.Equal(local, TcpPortFinder.IsLocal(System.Net.IPAddress.Parse(address)));
+
+    [Fact]
     public void Server_inspector_finds_the_process_listening_on_a_port()
     {
         var listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);

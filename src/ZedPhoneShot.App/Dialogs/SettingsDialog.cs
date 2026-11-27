@@ -28,6 +28,10 @@ public sealed class SettingsDialog : Form
         Text = "Download existing screenshots on first connect", AutoSize = true,
     };
     private readonly CheckBox _startWithWindows = new() { Text = "Start with Windows", AutoSize = true };
+    private readonly CheckBox _findPort = new()
+    {
+        Text = "Find the phone's new port if it is not announced", AutoSize = true,
+    };
     private readonly TextBox _adbPath = new() { Width = FieldWidth, PlaceholderText = "Detected automatically" };
     private readonly Button _save;
     private readonly List<(string Label, TextBox Box, Func<AdvancedSettings, string, AdvancedSettings?> Apply)> _advanced = [];
@@ -52,12 +56,13 @@ public sealed class SettingsDialog : Form
         _downloadExisting.Checked = current.DownloadExistingOnFirstConnect;
         _startWithWindows.Checked = current.StartWithWindows;
         _adbPath.Text = current.AdbPathOverride;
+        _findPort.Checked = current.FindChangedPort;
 
         var general = Ui.Table(3);
         general.AddRow(Ui.Text("Save folder"), _saveFolder, Ui.Button("Browse…", (_, _) => BrowseFolder()));
         general.AddRow(Ui.Text("Phone folders\n(one per line)"), _phoneFolders);
         general.AddRow(Ui.Text("Check every (seconds)"), _pollInterval);
-        foreach (var box in new[] { _autoCopy, _notifications, _downloadExisting, _startWithWindows })
+        foreach (var box in new[] { _autoCopy, _notifications, _downloadExisting, _findPort, _startWithWindows })
             general.AddRow(box);
         general.AddRow(Ui.Text("adb.exe"), _adbPath, Ui.Button("Browse…", (_, _) => BrowseAdb()));
         var adbHelp = Ui.Text(
@@ -101,6 +106,22 @@ public sealed class SettingsDialog : Form
             _advanced.Add((label, new TextBox { Width = 120, Text = value.ToString(CultureInfo.CurrentCulture) },
                 (settings, text) => int.TryParse(text, out var number) ? set(settings, number) : null));
 
+        // Comma separated, with a dot as the decimal separator so that the comma is unambiguous.
+        void List(string label, IReadOnlyList<double> values, Func<AdvancedSettings, List<double>, AdvancedSettings> set) =>
+            _advanced.Add((label,
+                new TextBox { Width = 200, Text = string.Join(", ", values.Select(v => v.ToString(CultureInfo.InvariantCulture))) },
+                (settings, text) =>
+                {
+                    var parsed = new List<double>();
+                    foreach (var part in text.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                    {
+                        if (!double.TryParse(part, NumberStyles.Float, CultureInfo.InvariantCulture, out var value)) return null;
+                        parsed.Add(value);
+                    }
+
+                    return set(settings, parsed);
+                }));
+
         Number("Device list timeout (s)", a.DevicesTimeoutSeconds, (s, v) => s with { DevicesTimeoutSeconds = v });
         Number("File listing timeout (s)", a.ShellTimeoutSeconds, (s, v) => s with { ShellTimeoutSeconds = v });
         Number("Download timeout (s)", a.PullTimeoutSeconds, (s, v) => s with { PullTimeoutSeconds = v });
@@ -108,19 +129,7 @@ public sealed class SettingsDialog : Form
         Number("Connect timeout (s)", a.ConnectTimeoutSeconds, (s, v) => s with { ConnectTimeoutSeconds = v });
         Number("adb version timeout (s)", a.VersionTimeoutSeconds, (s, v) => s with { VersionTimeoutSeconds = v });
         Number("Extra time to start ADB (s)", a.ServerStartTimeoutSeconds, (s, v) => s with { ServerStartTimeoutSeconds = v });
-        _advanced.Add(("Reconnect delays (s)",
-            new TextBox { Width = 200, Text = string.Join(", ", a.ReconnectBackoffSeconds.Select(v => v.ToString(CultureInfo.InvariantCulture))) },
-            (settings, text) =>
-            {
-                var values = new List<double>();
-                foreach (var part in text.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-                {
-                    if (!double.TryParse(part, NumberStyles.Float, CultureInfo.InvariantCulture, out var value)) return null;
-                    values.Add(value);
-                }
-
-                return settings with { ReconnectBackoffSeconds = values };
-            }));
+        List("Reconnect delays (s)", a.ReconnectBackoffSeconds, (s, v) => s with { ReconnectBackoffSeconds = v });
         Number("Pairing session timeout (s)", a.PairingSessionTimeoutSeconds, (s, v) => s with { PairingSessionTimeoutSeconds = v });
         Number("Pairing check interval (s)", a.PairingPollSeconds, (s, v) => s with { PairingPollSeconds = v });
         Number("Own discovery listen time (s)", a.MdnsFallbackListenSeconds, (s, v) => s with { MdnsFallbackListenSeconds = v });
@@ -131,6 +140,12 @@ public sealed class SettingsDialog : Form
         Number("Network change delay (s)", a.NetworkDebounceSeconds, (s, v) => s with { NetworkDebounceSeconds = v });
         Whole("ADB server port", a.AdbServerPort, (s, v) => s with { AdbServerPort = v });
         Number("Repeat notification window (s)", a.RepeatedNotificationWindowSeconds, (s, v) => s with { RepeatedNotificationWindowSeconds = v });
+        Whole("Port search: first port", a.PortSearchFirstPort, (s, v) => s with { PortSearchFirstPort = v });
+        Whole("Port search: last port", a.PortSearchLastPort, (s, v) => s with { PortSearchLastPort = v });
+        Whole("Port search: at once", a.PortSearchConcurrency, (s, v) => s with { PortSearchConcurrency = v });
+        Whole("Port search: wait per port (ms)", a.PortSearchProbeMilliseconds, (s, v) => s with { PortSearchProbeMilliseconds = v });
+        Number("Port search: time limit (s)", a.PortSearchMaxSeconds, (s, v) => s with { PortSearchMaxSeconds = v });
+        List("Port search: repeat after (s)", a.PortSearchRepeatSeconds, (s, v) => s with { PortSearchRepeatSeconds = v });
         Whole("Clipboard retries", a.ClipboardRetryCount, (s, v) => s with { ClipboardRetryCount = v });
         Whole("Clipboard retry delay (ms)", a.ClipboardRetryDelayMilliseconds, (s, v) => s with { ClipboardRetryDelayMilliseconds = v });
     }
@@ -161,6 +176,7 @@ public sealed class SettingsDialog : Form
                 NotificationsEnabled = _notifications.Checked,
                 DownloadExistingOnFirstConnect = _downloadExisting.Checked,
                 StartWithWindows = _startWithWindows.Checked,
+                FindChangedPort = _findPort.Checked,
                 AdbPathOverride = _adbPath.Text.Trim(),
                 Advanced = advanced,
             };

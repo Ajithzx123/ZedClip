@@ -1,5 +1,6 @@
 using ZedPhoneShot.Core.Adb;
 using ZedPhoneShot.Core.Configuration;
+using ZedPhoneShot.Core.Connection;
 using ZedPhoneShot.Core.Diagnostics;
 using ZedPhoneShot.Core.Screenshots;
 
@@ -107,6 +108,18 @@ internal sealed class FakeDiagnostics : IConnectionDiagnostics
 {
     public Task<Diagnosis> DiagnoseAsync(FailureFacts facts, CancellationToken cancellationToken) =>
         Task.FromResult(new Diagnosis(FailureKind.Unknown, "unreachable"));
+}
+
+internal sealed class FakePortFinder : IPortFinder
+{
+    public List<string> Searched { get; } = [];
+    public List<int> Open { get; } = [];
+
+    public Task<IReadOnlyList<int>> FindOpenPortsAsync(string host, CancellationToken cancellationToken)
+    {
+        Searched.Add(host);
+        return Task.FromResult<IReadOnlyList<int>>(Open.ToList());
+    }
 }
 
 internal sealed class MemoryProcessedStore : IProcessedStore

@@ -171,7 +171,7 @@ public class ScreenshotTests
         var settings = new FakeSettings(new AppSettings { PhoneFolders = [Folder] });
 
         ScreenshotSyncService Create() => new(
-            new DeviceConnectionManager(adb, new FakeLocator(), new IdleTracker(), settings, new FakeDiagnostics(), time,
+            new DeviceConnectionManager(adb, new FakeLocator(), new IdleTracker(), settings, new FakeDiagnostics(), new FakePortFinder(), time,
                 NullLogger<DeviceConnectionManager>.Instance),
             adb, new ScreenshotDownloader(adb, new DiskFileStore()), new ProcessedFileTracker(store, time), settings,
             new FixedSaveLocation(folder.Path), time, NullLogger<ScreenshotSyncService>.Instance);

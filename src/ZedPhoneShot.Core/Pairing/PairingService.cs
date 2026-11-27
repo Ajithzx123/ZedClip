@@ -36,11 +36,11 @@ public sealed class PairingService(
         ManualPairingRequest request, IProgress<PairingProgress> progress, CancellationToken cancellationToken) =>
         RunSessionAsync(progress, session => ManualAsync(request, session), cancellationToken);
 
-    public void Dispose()
-    {
-        Cancel();
-        _session.Dispose();
-    }
+    /// <summary>
+    /// Cancels the session. The semaphore is left alone: a session that is still unwinding releases it, and it
+    /// holds nothing that needs disposing.
+    /// </summary>
+    public void Dispose() => Cancel();
 
     private async Task<PairingOutcome> RunSessionAsync(
         IProgress<PairingProgress> progress, Func<Session, Task<PairingOutcome>> run, CancellationToken cancellationToken)

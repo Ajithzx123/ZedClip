@@ -56,7 +56,9 @@ public sealed class ConnectionStateMachine(ILogger logger)
         }
 
         Current = next;
-        logger.LogInformation("Connection state {From} -> {To} (device {Serial}): {Detail}",
+        // Only the detail text changes on every reconnect attempt; that must not fill the log for weeks.
+        logger.Log(previous.State == next.State ? LogLevel.Debug : LogLevel.Information,
+            "Connection state {From} -> {To} (device {Serial}): {Detail}",
             previous.State, next.State, next.Serial ?? next.DeviceId, next.Detail);
         Changed?.Invoke(previous, next);
         return true;

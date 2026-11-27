@@ -27,8 +27,13 @@ public sealed class DeviceConnectionManager : IPairingHost
     private readonly Channel<Action> _commands = Channel.CreateUnbounded<Action>();
     private readonly Dictionary<string, (string? TransportId, string Id)> _ids = new(StringComparer.Ordinal);
     private readonly object _operationGate = new();
+    private readonly RepeatLimiter _failureLog;
+    private readonly IPortFinder _portFinder;
 
     private CancellationTokenSource? _operation;
+    private CancellationTokenSource? _search;
+    private Backoff? _searchBackoff;
+    private DateTimeOffset? _nextSearch;
     private CancellationTokenSource? _trackerCancellation;
     private Task _trackerTask = Task.CompletedTask;
     private Backoff _backoff;
@@ -45,8 +50,10 @@ public sealed class DeviceConnectionManager : IPairingHost
 
     public DeviceConnectionManager(
         IAdbService adb, IAdbLocator locator, IDeviceTracker tracker, ISettingsService settings,
-        IConnectionDiagnostics diagnostics, TimeProvider time, ILogger<DeviceConnectionManager> logger)
+        IConnectionDiagnostics diagnostics, IPortFinder portFinder, TimeProvider time,
+        ILogger<DeviceConnectionManager> logger)
     {
+        _portFinder = portFinder;
         _adb = adb;
         _locator = locator;
         _tracker = tracker;
@@ -54,6 +61,7 @@ public sealed class DeviceConnectionManager : IPairingHost
         _diagnostics = diagnostics;
         _time = time;
         _logger = logger;
+        _failureLog = new RepeatLimiter(time, () => TimeSpan.FromMinutes(10));
         _machine = new ConnectionStateMachine(logger);
         _machine.Changed += (previous, next) => StatusChanged?.Invoke(previous, next);
         _backoff = new Backoff(settings.Current.Advanced.ReconnectBackoffSeconds);
@@ -72,7 +80,11 @@ public sealed class DeviceConnectionManager : IPairingHost
 
     public void DevicesChanged() => Post(() => { });
 
-    public void BeginPairing() => Post(() => _pairing = true);
+    public void BeginPairing()
+    {
+        Post(() => _pairing = true);
+        CancelSearch();
+    }
 
     public void EndPairing(SelectedDevice? paired) => Post(() =>
     {
@@ -84,7 +96,7 @@ public sealed class DeviceConnectionManager : IPairingHost
         ResetReconnect();
     });
 
-    public void SelectDevice(string id) => Post(() =>
+    public void SelectDevice(string id) => Interrupt(() =>
     {
         var device = AvailableDevices.FirstOrDefault(d => d.Id == id);
         if (device is null && _settings.Current.LastDevice?.Id != id) return;
@@ -100,13 +112,13 @@ public sealed class DeviceConnectionManager : IPairingHost
     });
 
     /// <summary>Stops monitoring and auto-reconnect for the selected device until the user reconnects.</summary>
-    public void Disconnect() => Post(() =>
+    public void Disconnect() => Interrupt(() =>
     {
         _userDisconnectedId = _pendingDisconnectId = _settings.Current.LastDevice?.Id;
         ResetReconnect();
     });
 
-    public void ReconnectNow() => Post(() =>
+    public void ReconnectNow() => Interrupt(() =>
     {
         _userDisconnectedId = null;
         ResetReconnect();
@@ -223,6 +235,8 @@ public sealed class DeviceConnectionManager : IPairingHost
             {
                 _backoff.Reset();
                 _nextAttempt = now;
+                _searchBackoff = null;
+                _nextSearch = null;
             }
         }
 
@@ -357,39 +371,30 @@ public sealed class DeviceConnectionManager : IPairingHost
             _logger.LogDebug(ex, "mDNS lookup failed");
         }
 
+        var announced = endpoints.Count > 0;
+
         // Discovery found nothing: try the last known address.
         if (endpoints.Count == 0 && target.LastEndpoint is not null) endpoints.Add(target.LastEndpoint);
 
-        ConnectResult? failure = null;
-        foreach (var endpoint in endpoints.Distinct())
-        {
-            var result = await _adb.ConnectAsync(endpoint, cancellationToken).ConfigureAwait(false);
-            _logger.LogInformation("Reconnect to {Serial}: {Outcome} {Output}", endpoint, result.Outcome, result.Message);
-            if (!result.Succeeded)
-            {
-                failure = result;
-                continue;
-            }
-
-            var devices = await _adb.GetDevicesAsync(cancellationToken).ConfigureAwait(false);
-            var device = devices.FirstOrDefault(d => d.Serial == endpoint);
-            if (device is not { State: AdbDeviceState.Device }) continue;
-
-            var id = await _adb.GetStableIdAsync(endpoint, cancellationToken).ConfigureAwait(false);
-            if (id != target.Id)
-            {
-                _logger.LogWarning("Device at {Serial} is not the selected phone; disconnecting it", endpoint);
-                if (result.Outcome == ConnectOutcome.Connected)
-                    await TryDisconnectAsync(endpoint, cancellationToken).ConfigureAwait(false);
-                continue;
-            }
-
-            _ids[endpoint] = (device.TransportId, id);
-            OnConnected(target, device);
-            return;
-        }
+        var (connected, failure) = await TryEndpointsAsync(target, endpoints.Distinct(), searched: false, cancellationToken)
+            .ConfigureAwait(false);
+        if (connected) return;
 
         var phone = target.LastEndpoint?[..Math.Max(0, target.LastEndpoint.LastIndexOf(':'))];
+
+        // The phone answers but nothing listens on the old port, and nothing announces a new one.
+        if (!announced && failure?.Outcome == ConnectOutcome.Refused && phone is not null &&
+            _settings.Current.FindChangedPort && (_nextSearch is null || _time.GetUtcNow() >= _nextSearch))
+        {
+            Transition(new(Status.State, $"Looking for {target.Model}'s new port", target.Id, target.Model));
+            if (await SearchPortsAsync(phone, cancellationToken).ConfigureAwait(false) is not { } ports)
+                return; // The user did something else meanwhile; the next check handles it.
+
+            var found = ports.Select(p => $"{phone}:{p}").Where(e => e != target.LastEndpoint).ToList();
+            (connected, _) = await TryEndpointsAsync(target, found, searched: true, cancellationToken).ConfigureAwait(false);
+            if (connected) return;
+        }
+
         var diagnosis = await _diagnostics.DiagnoseAsync(
             new FailureFacts(
                 failure is null ? FailedOperation.Discover : FailedOperation.Connect,
@@ -399,8 +404,14 @@ public sealed class DeviceConnectionManager : IPairingHost
         _lastDetail = $"Disconnected. Click to reconnect. {diagnosis.Message}";
         var delay = _backoff.Next();
         _nextAttempt = _time.GetUtcNow() + delay;
-        _logger.LogInformation("Reconnect attempt {Attempt} for {DeviceId} failed ({Kind}); next in {DelaySeconds}s",
-            _backoff.Attempts, target.Id, diagnosis.Kind, delay.TotalSeconds);
+        // The first failure of each kind is logged, then only a count now and then.
+        if (_failureLog.ShouldEmit($"{target.Id}|{diagnosis.Kind}", out var suppressed))
+        {
+            _logger.LogInformation(
+                "Reconnect attempt {Attempt} for {DeviceId} failed ({Kind}); next in {DelaySeconds}s. {Output} " +
+                "({Suppressed} similar failures not logged)",
+                _backoff.Attempts, target.Id, diagnosis.Kind, delay.TotalSeconds, failure?.Message, suppressed);
+        }
 
         if (_wasConnected && !_lossAnnounced)
         {
@@ -411,8 +422,97 @@ public sealed class DeviceConnectionManager : IPairingHost
         Transition(new(ConnectionState.Reconnecting, _lastDetail, target.Id, target.Model));
     }
 
+    /// <summary>
+    /// Connects to each address in turn and keeps the first that proves to be the selected phone.
+    /// </summary>
+    /// <param name="searched">The addresses are open ports found by searching, so any of them may be something else.</param>
+    private async Task<(bool Connected, ConnectResult? Failure)> TryEndpointsAsync(
+        SelectedDevice target, IEnumerable<string> endpoints, bool searched, CancellationToken cancellationToken)
+    {
+        ConnectResult? failure = null;
+        foreach (var endpoint in endpoints)
+        {
+            var connected = false;
+            try
+            {
+                var result = await _adb.ConnectAsync(endpoint, cancellationToken).ConfigureAwait(false);
+                _logger.Log(result.Succeeded ? LogLevel.Information : LogLevel.Debug,
+                    "Reconnect to {Serial}: {Outcome} {Output}", endpoint, result.Outcome, result.Message);
+                if (!result.Succeeded)
+                {
+                    failure = result;
+                    continue;
+                }
+
+                var devices = await _adb.GetDevicesAsync(cancellationToken).ConfigureAwait(false);
+                var device = devices.FirstOrDefault(d => d.Serial == endpoint);
+                if (device is not { State: AdbDeviceState.Device }) continue;
+
+                var id = await _adb.GetStableIdAsync(endpoint, cancellationToken).ConfigureAwait(false);
+                if (id == target.Id)
+                {
+                    connected = true;
+                    _ids[endpoint] = (device.TransportId, id);
+                    OnConnected(target, device);
+                    return (true, null);
+                }
+
+                _logger.LogWarning("Device at {Serial} is not the selected phone", endpoint);
+                // Only undo what this attempt did.
+                if (!searched && result.Outcome == ConnectOutcome.Connected)
+                    await TryDisconnectAsync(endpoint, cancellationToken).ConfigureAwait(false);
+            }
+            catch (AdbException ex) when (searched && ex.Failure is not (AdbFailure.NotFound or AdbFailure.VersionConflict))
+            {
+                _logger.LogDebug(ex, "{Serial} is not usable", endpoint);
+            }
+            finally
+            {
+                // A searched port may be something else entirely, and adb then keeps retrying it several times a
+                // second until told to stop. So every such attempt that did not succeed is removed, even if the
+                // check was interrupted.
+                if (searched && !connected)
+                    await TryDisconnectAsync(endpoint, CancellationToken.None).ConfigureAwait(false);
+            }
+        }
+
+        return (false, failure);
+    }
+
+    /// <summary>Null when the search was interrupted by a user action.</summary>
+    private async Task<IReadOnlyList<int>?> SearchPortsAsync(string host, CancellationToken cancellationToken)
+    {
+        // Searching is cheap enough once, but not every minute for as long as debugging stays off.
+        _searchBackoff ??= new Backoff(_settings.Current.Advanced.PortSearchRepeatSeconds);
+        _nextSearch = _time.GetUtcNow() + _searchBackoff.Next();
+
+        using var search = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        lock (_operationGate) _search = search;
+        try
+        {
+            return await _portFinder.FindOpenPortsAsync(host, search.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            _logger.LogDebug("Port search interrupted");
+            return null;
+        }
+        finally
+        {
+            lock (_operationGate) _search = null;
+        }
+    }
+
+    private void CancelSearch()
+    {
+        lock (_operationGate) _search?.Cancel();
+    }
+
     private void OnConnected(SelectedDevice target, AdbDevice device)
     {
+        // The next loss is news again.
+        if (Status.State != ConnectionState.Connected) _failureLog.Reset();
+
         var model = device.Model ?? target.Model;
         var endpoint = device.Transport == AdbTransport.Tcp ? device.Serial : target.LastEndpoint;
         if (endpoint != target.LastEndpoint || model != target.Model)
@@ -525,6 +625,8 @@ public sealed class DeviceConnectionManager : IPairingHost
         _nextAttempt = null;
         _lossAnnounced = false;
         _lastDetail = null;
+        _searchBackoff = null;
+        _nextSearch = null;
     }
 
     private void Transition(ConnectionStatus status) => _machine.TryTransition(status);
@@ -532,6 +634,13 @@ public sealed class DeviceConnectionManager : IPairingHost
     private void Announce(ConnectionNoticeKind kind, string message) => Notice?.Invoke(new(kind, message));
 
     private void Post(Action command) => _commands.Writer.TryWrite(command);
+
+    /// <summary>A user action: queue it and stop a port search, so that it takes effect at once.</summary>
+    private void Interrupt(Action command)
+    {
+        Post(command);
+        CancelSearch();
+    }
 
     private void StartTracker(CancellationToken cancellationToken)
     {

@@ -33,6 +33,7 @@ public static class ServiceRegistration
         .AddSingleton<IAdbLocator>(p => p.GetRequiredService<AdbLocator>())
         .AddSingleton<IAdbInstallationProvider>(p => p.GetRequiredService<AdbLocator>())
         .AddSingleton<IMdnsBrowser, MdnsBrowser>()
+        .AddSingleton<IPortFinder, TcpPortFinder>()
         .AddSingleton<IAdbService, AdbService>()
         .AddSingleton<PairingCredentialGenerator>()
         .AddSingleton<IPairingHost>(p => p.GetRequiredService<DeviceConnectionManager>())
