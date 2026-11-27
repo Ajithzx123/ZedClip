@@ -2,11 +2,11 @@
 
 ## Before you start
 
-1. Publish, then run `publish\win-x64\ZedPhoneShot.exe`.
-2. Open the log: tray menu → **Open logs folder** → the newest `zedphoneshot-*.log`. To follow it:
+1. Publish, then run `publish\win-x64\ZedClip.exe`.
+2. Open the log: tray menu → **Open logs folder** → the newest `zedclip-*.log`. To follow it:
 
 ```powershell
-Get-Content (Get-ChildItem "$env:LOCALAPPDATA\ZedPhoneShot\logs\*.log" | Sort-Object LastWriteTime | Select-Object -Last 1) -Wait -Tail 20
+Get-Content (Get-ChildItem "$env:LOCALAPPDATA\ZedClip\logs\*.log" | Sort-Object LastWriteTime | Select-Object -Last 1) -Wait -Tail 20
 ```
 
 Log lines below are quoted as fragments. State changes read `Connection state "From" -> "To"`.
@@ -20,7 +20,7 @@ Record **Pass**, **Fail** or **Skipped** for each test, and keep the log for any
 4. Start a second copy of the exe.
 
 **Expect:** a green dot when connected; the folder opens on double-click; minimised windows hide and come back;
-closing a window leaves the app running; the second copy shows "ZedPhoneShot is already running" and exits.
+closing a window leaves the app running; the second copy shows "ZedClip is already running" and exits.
 
 ## 2. Screenshot, notification and pasting
 
@@ -62,8 +62,8 @@ neither appears; commands show `******`.
 2. Open it again and choose tray → **Exit** while it waits.
 
 **Expect:** the previous connection returns after (1). After (2) the icon disappears at once and Task Manager shows
-no `ZedPhoneShot.exe`; one `adb.exe` (the server) may remain.
-**Log:** `Pairing session ended: "Cancelled"`, then `ZedPhoneShot exited`.
+no `ZedClip.exe`; one `adb.exe` (the server) may remain.
+**Log:** `Pairing session ended: "Cancelled"`, then `ZedClip exited`.
 
 ## 7. Already-paired reconnect
 
@@ -107,7 +107,7 @@ works. Old screenshots are not downloaded again. **Log:** `Reconnect to <ip>:<ne
 2. Move the exe, run it once from the new place, and check the registry value.
 
 **Expect:** the app starts in the tray and connects. The `Run` value follows the new path. Turning the option off
-removes it. **Log:** `ZedPhoneShot … starting`.
+removes it. **Log:** `ZedClip … starting`.
 
 ## 13. Android Studio running at the same time
 

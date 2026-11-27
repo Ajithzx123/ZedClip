@@ -1,4 +1,4 @@
-# ZedPhoneShot
+# ZedClip
 
 A Windows tray app that copies every new screenshot from your Android phone to your PC over ADB and puts it on the
 clipboard, ready to paste.
@@ -6,7 +6,7 @@ clipboard, ready to paste.
 ## What it does
 
 - Watches the phone's screenshot folders while the phone is connected (wireless or USB).
-- Downloads each new screenshot to `Pictures\ZedPhoneShot` as an exact copy, never overwriting a file.
+- Downloads each new screenshot to `Pictures\ZedClip` as an exact copy, never overwriting a file.
 - Puts the newest one on the clipboard (bitmap and PNG formats) and shows a notification.
 - Reconnects by itself after Wi-Fi drops, sleep/resume and phone restarts, without pairing again.
 - Never changes or deletes anything on the phone, and never starts, stops or restarts the ADB server on purpose.
@@ -24,15 +24,15 @@ clipboard, ready to paste.
 ## Build, run and test
 
 ```powershell
-dotnet build ZedPhoneShot.sln
+dotnet build ZedClip.sln
 ```
 
 ```powershell
-dotnet run --project src/ZedPhoneShot.App
+dotnet run --project src/ZedClip.App
 ```
 
 ```powershell
-dotnet test ZedPhoneShot.sln
+dotnet test ZedClip.sln
 ```
 
 One test (`LiveNetworkTests`) reads this PC's real network adapters.
@@ -42,15 +42,15 @@ One test (`LiveNetworkTests`) reads this PC's real network adapters.
 A self-contained, single-file, x64 Release build:
 
 ```powershell
-dotnet publish src/ZedPhoneShot.App -c Release -p:PublishProfile=win-x64
+dotnet publish src/ZedClip.App -c Release -p:PublishProfile=win-x64
 ```
 
-Output: `publish\win-x64\ZedPhoneShot.exe` (about 75 MB). It needs no .NET installation. Move it wherever you want
+Output: `publish\win-x64\ZedClip.exe` (about 75 MB). It needs no .NET installation. Move it wherever you want
 to keep it, then start it from there.
 
 ## First-time setup
 
-On the phone, enable **Developer options**, then turn on **Wireless debugging**. Start ZedPhoneShot, right-click its
+On the phone, enable **Developer options**, then turn on **Wireless debugging**. Start ZedClip, right-click its
 tray icon and choose **Connect device…**.
 
 ### QR code
@@ -99,22 +99,22 @@ while the phone was briefly disconnected. Screenshots taken while the app was cl
 ## Finding a changed port
 
 Android gives wireless debugging a new port after a restart or toggle, and normally announces it. When nothing is
-announced and the phone refuses the old port, ZedPhoneShot tries the ports of **that one remembered address**
+announced and the phone refuses the old port, ZedClip tries the ports of **that one remembered address**
 (30000–61000), connects to the open ones and keeps a connection only if the phone's serial number matches. It
 searches at once, again after 1 minute and 5 minutes, then every 15 minutes; clicking the status line searches
 again immediately. It never searches a public address. It cannot help if the phone's IP address changed. Turn it
 off with **Find the phone's new port if it is not announced**.
 
 You also never need to type anything if another tool, such as VS Code or Android Studio, has already connected the
-phone: ZedPhoneShot uses that connection.
+phone: ZedClip uses that connection.
 
 ## Settings
 
-Change them in **Settings…**; they apply immediately. The file is `%APPDATA%\ZedPhoneShot\settings.json`.
+Change them in **Settings…**; they apply immediately. The file is `%APPDATA%\ZedClip\settings.json`.
 
 | Setting | Default |
 |---|---|
-| `SaveFolder` | empty, meaning `Pictures\ZedPhoneShot` |
+| `SaveFolder` | empty, meaning `Pictures\ZedClip` |
 | `PhoneFolders` | `/sdcard/DCIM/Screenshots`, `/sdcard/Pictures/Screenshots` |
 | `PollIntervalSeconds` | 1 (minimum 1) |
 | `AutoCopyToClipboard` | true |
@@ -132,11 +132,11 @@ are used.
 
 | What | Where |
 |---|---|
-| Screenshots | `%USERPROFILE%\Pictures\ZedPhoneShot` |
-| Settings | `%APPDATA%\ZedPhoneShot\settings.json` |
-| Already-handled files | `%APPDATA%\ZedPhoneShot\processed.json` |
-| Logs (7 days, 10 MB per file) | `%LOCALAPPDATA%\ZedPhoneShot\logs` |
-| Start with Windows | `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, value `ZedPhoneShot` |
+| Screenshots | `%USERPROFILE%\Pictures\ZedClip` |
+| Settings | `%APPDATA%\ZedClip\settings.json` |
+| Already-handled files | `%APPDATA%\ZedClip\processed.json` |
+| Logs (7 days, 10 MB per file) | `%LOCALAPPDATA%\ZedClip\logs` |
+| Start with Windows | `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, value `ZedClip` |
 
 To remove the app: turn off **Start with Windows**, exit, then delete the exe and the folders above.
 
@@ -166,7 +166,7 @@ If no server is running, the first normal command (such as listing devices) star
 | Nothing arrives | Check **Pause monitoring**, and that `PhoneFolders` matches where your phone saves screenshots. |
 | Clipboard unavailable | Another app held the clipboard. Use **Copy latest screenshot again**. |
 
-ZedPhoneShot never changes firewall or network settings for you.
+ZedClip never changes firewall or network settings for you.
 
 ## Known limitations
 

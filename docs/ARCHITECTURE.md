@@ -4,9 +4,9 @@
 
 ```mermaid
 flowchart LR
-    App["ZedPhoneShot.App<br/>tray, windows, clipboard,<br/>toasts, composition root"] --> Core
-    App --> Infra["ZedPhoneShot.Infrastructure<br/>adb, files, network, registry"]
-    Infra --> Core["ZedPhoneShot.Core<br/>state, connection, pairing,<br/>screenshot logic"]
+    App["ZedClip.App<br/>tray, windows, clipboard,<br/>toasts, composition root"] --> Core
+    App --> Infra["ZedClip.Infrastructure<br/>adb, files, network, registry"]
+    Infra --> Core["ZedClip.Core<br/>state, connection, pairing,<br/>screenshot logic"]
 ```
 
 Core has no reference to WinForms or `Process`. The UI talks to Core services and a few Core interfaces
@@ -120,7 +120,7 @@ rate limited. Global handlers log anything unexpected.
   command runs.
 - The running server's version is read from its file. If the file was replaced after the server started, the check
   sees the new version.
-- If ZedPhoneShot is killed (not exited), its `track-devices` client can remain until the ADB server stops.
+- If ZedClip is killed (not exited), its `track-devices` client can remain until the ADB server stops.
 - **Disconnect** is not remembered across restarts. adb itself may still reconnect the phone; the app ignores it.
 - A screenshot saved over under the same name with a new size or time is downloaded again.
 - Subfolders of the monitored folders are not searched.

@@ -1,0 +1,50 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{5EDBEC3B-FE80-4F72-AC3B-E3CD0810940D}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ZedClip.Core", "src\ZedClip.Core\ZedClip.Core.csproj", "{C0D6A9F7-E8CA-410C-9EB6-5004D9773AFF}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{0803D894-84F4-43D3-BF34-E09BF974AFE5}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ZedClip.Tests", "tests\ZedClip.Tests\ZedClip.Tests.csproj", "{3CDE2A0F-4F61-439A-A98E-E0D9C216C43D}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ZedClip.Infrastructure", "src\ZedClip.Infrastructure\ZedClip.Infrastructure.csproj", "{06766FE8-7963-439F-8A13-5D7F13B31470}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ZedClip.App", "src\ZedClip.App\ZedClip.App.csproj", "{2F4C54A5-47DD-4494-B98A-5DADF0ECAE71}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{C0D6A9F7-E8CA-410C-9EB6-5004D9773AFF}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{C0D6A9F7-E8CA-410C-9EB6-5004D9773AFF}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{C0D6A9F7-E8CA-410C-9EB6-5004D9773AFF}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{C0D6A9F7-E8CA-410C-9EB6-5004D9773AFF}.Release|Any CPU.Build.0 = Release|Any CPU
+		{3CDE2A0F-4F61-439A-A98E-E0D9C216C43D}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{3CDE2A0F-4F61-439A-A98E-E0D9C216C43D}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{3CDE2A0F-4F61-439A-A98E-E0D9C216C43D}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{3CDE2A0F-4F61-439A-A98E-E0D9C216C43D}.Release|Any CPU.Build.0 = Release|Any CPU
+		{06766FE8-7963-439F-8A13-5D7F13B31470}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{06766FE8-7963-439F-8A13-5D7F13B31470}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{06766FE8-7963-439F-8A13-5D7F13B31470}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{06766FE8-7963-439F-8A13-5D7F13B31470}.Release|Any CPU.Build.0 = Release|Any CPU
+		{2F4C54A5-47DD-4494-B98A-5DADF0ECAE71}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{2F4C54A5-47DD-4494-B98A-5DADF0ECAE71}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{2F4C54A5-47DD-4494-B98A-5DADF0ECAE71}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{2F4C54A5-47DD-4494-B98A-5DADF0ECAE71}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{C0D6A9F7-E8CA-410C-9EB6-5004D9773AFF} = {5EDBEC3B-FE80-4F72-AC3B-E3CD0810940D}
+		{3CDE2A0F-4F61-439A-A98E-E0D9C216C43D} = {0803D894-84F4-43D3-BF34-E09BF974AFE5}
+		{06766FE8-7963-439F-8A13-5D7F13B31470} = {5EDBEC3B-FE80-4F72-AC3B-E3CD0810940D}
+		{2F4C54A5-47DD-4494-B98A-5DADF0ECAE71} = {5EDBEC3B-FE80-4F72-AC3B-E3CD0810940D}
+	EndGlobalSection
+EndGlobal
