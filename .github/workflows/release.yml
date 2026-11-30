@@ -1,0 +1,40 @@
+# Builds ZedClip.exe and publishes a GitHub release when a version tag such as v1.0.0 is pushed.
+# The release text comes from docs/RELEASE_NOTES_<version>.md.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      # LiveNetworkTests reads a real PC's adapters and is not meant for a build server.
+      - name: Test
+        run: dotnet test ZedClip.sln -c Release --filter "FullyQualifiedName!~LiveNetworkTests"
+
+      - name: Publish
+        run: dotnet publish src/ZedClip.App -c Release -p:PublishProfile=win-x64 "-p:PublishDir=${{ github.workspace }}\release\"
+
+      - name: Create release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tag = $env:GITHUB_REF_NAME
+          $version = $tag.TrimStart('v')
+          $hash = (Get-FileHash release\ZedClip.exe).Hash.ToLower()
+          $notes = Get-Content "docs\RELEASE_NOTES_$version.md" -Raw
+          Set-Content notes.md "$notes`nSHA-256 of ZedClip.exe: ``$hash``"
+          gh release create $tag release\ZedClip.exe --verify-tag --title "ZedClip $version" --notes-file notes.md
