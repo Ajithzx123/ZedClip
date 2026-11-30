@@ -28,7 +28,8 @@ Core has no reference to WinForms or `Process`. The UI talks to Core services an
 | `ClipboardService`, `ToastNotificationService` | App | Dedicated STA thread; toasts |
 | `SettingsService`, `JsonProcessedStore` | Infrastructure | Atomic JSON files |
 | `PowerAndSessionMonitor` | App | Sleep, resume, sign-out, network changes |
-| `TrayApplication`, `ConnectDialog`, `SettingsDialog` | App | User interface |
+| `TrayApplication`, `ConnectDialog`, `SettingsDialog` | App | User interface (WinForms) |
+| `TrayPanel` | App | The left-click panel (WPF) |
 
 ## Connection state
 
@@ -92,6 +93,9 @@ commands. Suspend additionally cancels the adb call in flight.
 | Download to a temporary file, verify size, rename | No half files, no overwriting |
 | Pause starts a new baseline | Paused means "ignore these" |
 | Monitoring stops while pairing | One owner of adb during pairing; missed files follow afterwards |
+| The tray panel is WPF, the rest WinForms | Rounded cards and themes are simpler in WPF; it ships with .NET, so no new package. Chosen over the original WinForms-only rule |
+| A QR session pauses connection management only after the code is scanned | The panel shows a code whenever disconnected, which must not stop reconnection |
+| Polls and the sync button share one transfer lock | The same file is never downloaded twice |
 | Pairing secrets in memory only, redacted in the runner | They must never reach disk |
 | Clipboard gets `CF_DIB` and PNG, never a `Bitmap` object | Each `Bitmap` copy leaked a full-size GDI bitmap. Windows supplies `CF_BITMAP` from the DIB |
 | Network profile read through typed COM interfaces | Late binding cannot return the adapter GUID |

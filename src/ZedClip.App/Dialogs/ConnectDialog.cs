@@ -110,6 +110,9 @@ public sealed class ConnectDialog : Form
         ResumeLayout(performLayout: true);
     }
 
+    /// <summary>Opens, or switches to, pairing by typed address and code.</summary>
+    public void SelectManualTab() => _tabs.SelectedTab = _manualPage;
+
     protected override void OnShown(EventArgs e)
     {
         base.OnShown(e);

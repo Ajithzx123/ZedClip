@@ -15,11 +15,12 @@ Record **Pass**, **Fail** or **Skipped** for each test, and keep the log for any
 ## 1. Tray, menu and windows
 
 1. Check the tray icon and tooltip. Open the menu and the Device submenu.
-2. Double-click the icon.
+2. Left-click the icon, then click elsewhere. Left-click twice. Try it with the taskbar's dark and light themes.
 3. Open **Connect device…** and **Settings…**; minimise each, then choose it again.
 4. Start a second copy of the exe.
 
-**Expect:** a green dot when connected; the folder opens on double-click; minimised windows hide and come back;
+**Expect:** a green dot when connected; the panel opens beside the icon and closes when you click elsewhere or on the
+icon again; it shows a QR code when disconnected and **Sync mobile screenshot** when connected; minimised windows hide and come back;
 closing a window leaves the app running; the second copy shows "ZedClip is already running" and exits.
 
 ## 2. Screenshot, notification and pasting
@@ -32,6 +33,14 @@ closing a window leaves the app running; the second copy shows "ZedClip is alrea
 **Expect:** arrival within about 3 seconds, a toast with file name, "Copied to clipboard" and a thumbnail; both
 apps receive the full-resolution image.
 **Log:** `Downloaded /sdcard/…`, `Copied … to the clipboard`.
+
+## 2a. Sync button
+
+1. Exit the app, take a screenshot on the phone, start the app and open the panel.
+2. Press **Sync mobile screenshot**, paste, then press it again.
+
+**Expect:** the screenshot taken while the app was closed is copied; the second press creates no duplicate file.
+**Log:** `Latest screenshot requested`.
 
 ## 3. First-time QR pairing
 

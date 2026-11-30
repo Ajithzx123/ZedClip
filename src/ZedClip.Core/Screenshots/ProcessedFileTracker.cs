@@ -2,7 +2,8 @@ using ZedClip.Core.Adb;
 
 namespace ZedClip.Core.Screenshots;
 
-public sealed record ProcessedEntry(string Path, long Size, long Modified, DateTimeOffset RecordedAt);
+/// <param name="LocalPath">Where the file was saved; null if it was only recorded as already there.</param>
+public sealed record ProcessedEntry(string Path, long Size, long Modified, DateTimeOffset RecordedAt, string? LocalPath = null);
 
 public sealed record ProcessedData
 {
@@ -71,9 +72,21 @@ public sealed class ProcessedFileTracker
             if (map.TryAdd(Key(file), new(file.Path, file.Size, file.ModifiedUnixSeconds, _time.GetUtcNow()))) _dirty = true;
             if (localPath is not null)
             {
+                map[Key(file)] = map[Key(file)] with { LocalPath = localPath };
                 _lastDownloadedPath = localPath;
                 _dirty = true;
             }
+        }
+    }
+
+    /// <summary>Where this phone file was saved, if it was.</summary>
+    public string? LocalPathOf(string deviceId, RemoteFile file)
+    {
+        lock (_gate)
+        {
+            return _devices.TryGetValue(deviceId, out var map) && map.TryGetValue(Key(file), out var entry)
+                ? entry.LocalPath
+                : null;
         }
     }
 

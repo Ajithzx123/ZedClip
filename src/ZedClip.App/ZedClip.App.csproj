@@ -3,9 +3,14 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
     <UseWindowsForms>true</UseWindowsForms>
+    <!-- The tray panel is drawn with WPF; everything else is WinForms. -->
+    <UseWPF>true</UseWPF>
     <AssemblyName>ZedClip</AssemblyName>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
   </PropertyGroup>
+  <ItemGroup>
+    <Using Include="System.IO" />
+  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\ZedClip.Core\ZedClip.Core.csproj" />
     <ProjectReference Include="..\ZedClip.Infrastructure\ZedClip.Infrastructure.csproj" />

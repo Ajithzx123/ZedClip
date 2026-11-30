@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using ZedClip.App.Dialogs;
+using ZedClip.App.Panel;
 using ZedClip.Core.Configuration;
 using ZedClip.Core.Connection;
 using ZedClip.Core.Notifications;
@@ -32,15 +33,19 @@ public sealed class TrayApplication : ApplicationContext
     private readonly ToolStripMenuItem _pause = new();
     private readonly ToolStripMenuItem _startWithWindows = new("Start with Windows");
 
+    private readonly Func<TrayPanel> _newPanel;
+
     private ConnectDialog? _connectDialog;
     private SettingsDialog? _settingsDialog;
+    private TrayPanel? _panel;
 
     public TrayApplication(
         DeviceConnectionManager connection, ScreenshotSyncService sync, ArrivalHandler arrivals,
         ISettingsService settings, IStartupRegistration startup, INotificationService notifications, AppPaths paths,
         Shell shell, Func<ConnectDialog> newConnectDialog, Func<SettingsDialog> newSettingsDialog,
-        ILogger<TrayApplication> logger)
+        Func<TrayPanel> newPanel, ILogger<TrayApplication> logger)
     {
+        _newPanel = newPanel;
         _connection = connection;
         _sync = sync;
         _settings = settings;
@@ -68,7 +73,7 @@ public sealed class TrayApplication : ApplicationContext
             _status,
             _device,
             new ToolStripSeparator(),
-            new ToolStripMenuItem("Connect device…", null, (_, _) => ShowConnect()),
+            new ToolStripMenuItem("Connect device…", null, (_, _) => ShowConnect(manual: false)),
             _disconnect,
             _pause,
             new ToolStripSeparator(),
@@ -95,7 +100,11 @@ public sealed class TrayApplication : ApplicationContext
         _menu.Opening += (_, _) => RefreshMenu();
 
         _icon = new NotifyIcon { Icon = _icons[TrayIconKind.Idle], ContextMenuStrip = _menu };
-        _icon.DoubleClick += (_, _) => OpenScreenshots();
+        // Left click opens the panel; right click shows the menu.
+        _icon.MouseClick += (_, e) =>
+        {
+            if (e.Button == MouseButtons.Left) TogglePanel();
+        };
         _connection.StatusChanged += OnStatusChanged;
         _settings.Changed += OnSettingsChanged;
         ShowStatus(_connection.Status);
@@ -112,6 +121,7 @@ public sealed class TrayApplication : ApplicationContext
         {
             _connection.StatusChanged -= OnStatusChanged;
             _settings.Changed -= OnSettingsChanged;
+            _panel?.CloseForExit();
             _connectDialog?.Close(); // Cancels a pairing session in progress.
             _connectDialog?.Dispose();
             _settingsDialog?.Dispose();
@@ -125,7 +135,27 @@ public sealed class TrayApplication : ApplicationContext
         base.Dispose(disposing);
     }
 
-    private void ShowConnect()
+    private void TogglePanel()
+    {
+        try
+        {
+            if (_panel is null)
+            {
+                _panel = _newPanel();
+                _panel.SettingsRequested += ShowSettings;
+                _panel.ManualPairingRequested += () => ShowConnect(manual: true);
+            }
+
+            _panel.Toggle();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Could not open the tray panel");
+            _notifications.Show(NotificationLevel.Error, "ZedClip", "The panel could not open. Use the right-click menu.");
+        }
+    }
+
+    private void ShowConnect(bool manual = false)
     {
         if (_connectDialog is null or { IsDisposed: true })
         {
@@ -133,6 +163,7 @@ public sealed class TrayApplication : ApplicationContext
             _connectDialog.FormClosed += (sender, _) => (sender as Form)?.Dispose();
         }
 
+        if (manual) _connectDialog.SelectManualTab();
         Bring(_connectDialog);
     }
 

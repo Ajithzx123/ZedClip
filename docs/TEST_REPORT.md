@@ -46,6 +46,14 @@ It does not return to the idle figure within 90 seconds.
 Also checked: exit in 0.15–0.35 s with no adb client left; a second copy exits; reconnect delays of 2, 5, 10, 30 and
 60 s; a refused connection reported as such.
 
+## Tray panel and sync button (30 November 2026)
+
+167 unit tests pass. The panel was rendered in light and dark themes, with a stand-in phone for the connected view.
+Clicking the real tray icon, scanning its QR code and syncing from a real phone have not been verified.
+
+The earlier live runs were started from a packaged desktop app, which kept ZedClip's `AppData` files in a private
+folder. Start with Windows has therefore not been verified on a normally started copy.
+
 ## Not tested
 
 Everything in [MANUAL_TESTS.md](MANUAL_TESTS.md) that needs a person, including **QR pairing**, a complete code

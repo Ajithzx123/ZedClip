@@ -16,6 +16,12 @@ public interface ISaveLocation
 /// <summary>A downloaded screenshot.</summary>
 public sealed record SavedScreenshot(string LocalPath, RemoteFile Source);
 
+public enum LatestOutcome { Ready, NothingFound, NotConnected, Failed }
+
+/// <summary>The answer to "give me the newest screenshot on the phone".</summary>
+/// <param name="LocalPath">The saved file when <see cref="Outcome"/> is <see cref="LatestOutcome.Ready"/>.</param>
+public sealed record LatestScreenshotResult(LatestOutcome Outcome, string? LocalPath, string Message);
+
 /// <summary>
 /// Polls the phone while, and only while, it is connected and monitoring is not paused. Polls never overlap:
 /// a tick that comes due while one is running is skipped.
@@ -35,6 +41,10 @@ public sealed class ScreenshotSyncService
     private readonly Dictionary<string, DateTimeOffset> _missingUntil = new(StringComparer.Ordinal);
     private readonly SemaphoreSlim _changed = new(0, 1);
     private readonly object _gate = new();
+
+    /// <summary>Held while deciding and downloading, so a poll and a request never fetch the same file twice.</summary>
+    private readonly SemaphoreSlim _transfer = new(1, 1);
+
     private CancellationTokenSource? _session;
     private volatile bool _paused;
     private int _resetRequested;
@@ -133,8 +143,68 @@ public sealed class ScreenshotSyncService
         }
     }
 
+    /// <summary>
+    /// Fetches the newest screenshot on the phone because the user asked, even if it was there before the app
+    /// started or was taken while monitoring was paused. A file already saved is not downloaded again.
+    /// </summary>
+    public async Task<LatestScreenshotResult> GetLatestFromPhoneAsync(CancellationToken cancellationToken)
+    {
+        if (_connection.Status is not { State: ConnectionState.Connected, Serial: { } serial, DeviceId: { } deviceId })
+            return new(LatestOutcome.NotConnected, null, "The phone is not connected.");
+
+        await _transfer.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            var settings = _settings.Current;
+            var listings = await _adb.ListFoldersAsync(serial, settings.PhoneFolders, cancellationToken).ConfigureAwait(false);
+            var newest = listings.SelectMany(l => l.Files)
+                .Where(f => f.Size > 0 && ScreenshotRules.IsScreenshot(f))
+                .MaxBy(f => f.ModifiedUnixSeconds);
+            if (newest is null)
+                return new(LatestOutcome.NothingFound, null, "No screenshots were found on the phone.");
+
+            var folder = _saveLocation.Resolve(settings);
+            var saved = new[]
+                {
+                    _tracker.LocalPathOf(deviceId, newest),
+                    Path.Combine(folder, LocalFileNaming.Sanitize(newest.Name)),
+                }
+                .FirstOrDefault(p => p is not null && new FileInfo(p) is { Exists: true } file && file.Length == newest.Size);
+
+            var path = saved ?? await _downloader.DownloadAsync(serial, newest, folder, cancellationToken).ConfigureAwait(false);
+            _tracker.Add(deviceId, newest, path);
+            Persist();
+            _logger.LogInformation("Latest screenshot requested: {RemotePath} is at {LocalPath} (already saved: {Saved})",
+                newest.Path, path, saved is not null);
+            return new(LatestOutcome.Ready, path, $"{Path.GetFileName(path)} is ready.");
+        }
+        catch (Exception ex) when (ex is AdbException or IOException or UnauthorizedAccessException)
+        {
+            _logger.LogWarning(ex, "Could not get the latest screenshot from {Serial}", serial);
+            if (ex is AdbException) _connection.DevicesChanged();
+            return new(LatestOutcome.Failed, null, "Could not get the screenshot. Try again.");
+        }
+        finally
+        {
+            _transfer.Release();
+        }
+    }
+
     /// <summary>One listing and the downloads that follow from it.</summary>
     public async Task PollOnceAsync(string serial, string deviceId, CancellationToken cancellationToken)
+    {
+        await _transfer.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            await PollAsync(serial, deviceId, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            _transfer.Release();
+        }
+    }
+
+    private async Task PollAsync(string serial, string deviceId, CancellationToken cancellationToken)
     {
         if (Interlocked.Exchange(ref _resetRequested, 0) == 1) _detectors.Clear();
 

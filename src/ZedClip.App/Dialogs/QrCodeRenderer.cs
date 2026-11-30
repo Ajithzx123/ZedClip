@@ -9,11 +9,16 @@ public static class QrCodeRenderer
 
     public static Bitmap Render(string payload)
     {
+        using var stream = new MemoryStream(RenderPng(payload));
+        using var image = Image.FromStream(stream);
+        return new Bitmap(image);
+    }
+
+    public static byte[] RenderPng(string payload)
+    {
         using var generator = new QRCodeGenerator();
         using var data = generator.CreateQrCode(payload, QRCodeGenerator.ECCLevel.M);
         using var code = new PngByteQRCode(data);
-        using var stream = new MemoryStream(code.GetGraphic(PixelsPerModule));
-        using var image = Image.FromStream(stream);
-        return new Bitmap(image);
+        return code.GetGraphic(PixelsPerModule);
     }
 }

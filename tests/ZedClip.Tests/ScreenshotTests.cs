@@ -190,4 +190,39 @@ public class ScreenshotTests
         for (var i = 0; i < 4; i++) await restarted.PollOnceAsync("s", "dev", default);
         Assert.Equal(1, adb.Pulls);
     }
+
+    [Fact]
+    public async Task The_sync_button_fetches_the_newest_screenshot_once()
+    {
+        using var folder = new TempFolder();
+        var phone = new List<RemoteFile> { File_("older.png", 3, 100), File_("newest.png", 3, 300), File_(".pending-x.png", 3, 900) };
+        var adb = new FakeAdb { OnPull = _ => [1, 2, 3], OnList = _ => Listing([.. phone]) };
+        var time = new ManualTime();
+        var settings = new FakeSettings(new AppSettings { PhoneFolders = [Folder] });
+        var manager = new DeviceConnectionManager(adb, new FakeLocator(), new IdleTracker(), settings, new FakeDiagnostics(),
+            new FakePortFinder(), time, NullLogger<DeviceConnectionManager>.Instance);
+        var service = new ScreenshotSyncService(manager, adb, new ScreenshotDownloader(adb, new DiskFileStore()),
+            new ProcessedFileTracker(new MemoryProcessedStore(), time), settings, new FixedSaveLocation(folder.Path), time,
+            NullLogger<ScreenshotSyncService>.Instance);
+
+        Assert.Equal(LatestOutcome.NotConnected, (await service.GetLatestFromPhoneAsync(default)).Outcome);
+
+        adb.AddDevice("USB1", "dev");
+        await manager.TickAsync(default);
+        // Already there when monitoring started, so polling ignores it; asking for it still works.
+        await service.PollOnceAsync("USB1", "dev", default);
+        Assert.Equal(0, adb.Pulls);
+
+        var first = await service.GetLatestFromPhoneAsync(default);
+        var second = await service.GetLatestFromPhoneAsync(default);
+
+        Assert.Equal(LatestOutcome.Ready, first.Outcome);
+        Assert.Equal("newest.png", Path.GetFileName(first.LocalPath));
+        Assert.Equal(first.LocalPath, second.LocalPath);
+        Assert.Equal(1, adb.Pulls);
+        Assert.Single(Directory.GetFiles(folder.Path));
+
+        phone.Clear();
+        Assert.Equal(LatestOutcome.NothingFound, (await service.GetLatestFromPhoneAsync(default)).Outcome);
+    }
 }

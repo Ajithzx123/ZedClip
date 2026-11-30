@@ -70,14 +70,13 @@ public sealed class PairingService(
                 session.CanPair = adbInUse.SupportsWirelessPairing;
                 session.AdbVersion = adbInUse.Version;
 
-                host.BeginPairing();
                 try
                 {
                     outcome = await run(session).ConfigureAwait(false);
                 }
                 finally
                 {
-                    host.EndPairing(session.Paired);
+                    if (session.Began) host.EndPairing(session.Paired);
                 }
             }
         }
@@ -128,6 +127,9 @@ public sealed class PairingService(
                 if (service is null) await DelayAsync(session.Token).ConfigureAwait(false);
             }
 
+            // Only now does pairing take over: while the code merely waits to be scanned, a phone that is
+            // already paired can still reconnect and sync.
+            Begin(session);
             session.PhoneAddress = service.Address;
             session.Report(PairingStage.PhoneFound, "Phone found.");
             session.Report(PairingStage.Pairing, "Pairing…");
@@ -142,8 +144,15 @@ public sealed class PairingService(
         }
     }
 
+    private void Begin(Session session)
+    {
+        session.Began = true;
+        host.BeginPairing();
+    }
+
     private async Task<PairingOutcome> ManualAsync(ManualPairingRequest request, Session session)
     {
+        Begin(session);
         session.PhoneAddress = ManualPairingInput.HostOf(request.ConnectEndpoint);
         string? guid = null;
         if (request is { PairEndpoint: { } pairEndpoint, Code: { } code })
@@ -285,6 +294,7 @@ public sealed class PairingService(
     private sealed class Session(IProgress<PairingProgress> progress, CancellationToken token)
     {
         public CancellationToken Token { get; } = token;
+        public bool Began { get; set; }
         public bool CanPair { get; set; }
         public Version? AdbVersion { get; set; }
         public string? PhoneAddress { get; set; }

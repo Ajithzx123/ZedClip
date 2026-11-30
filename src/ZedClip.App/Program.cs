@@ -5,6 +5,7 @@ using Serilog;
 using ZedClip.App.Clipboard;
 using ZedClip.App.Dialogs;
 using ZedClip.App.Notifications;
+using ZedClip.App.Panel;
 using ZedClip.App.Tray;
 using ZedClip.App.Windows;
 using ZedClip.Core.Notifications;
@@ -82,6 +83,7 @@ internal static class Program
             // Windows are created outside the container's tracking, so that closed ones can be collected.
             .AddSingleton<Func<ConnectDialog>>(p => () => ActivatorUtilities.CreateInstance<ConnectDialog>(p))
             .AddSingleton<Func<SettingsDialog>>(p => () => ActivatorUtilities.CreateInstance<SettingsDialog>(p))
+            .AddSingleton<Func<TrayPanel>>(p => () => ActivatorUtilities.CreateInstance<TrayPanel>(p))
             .AddSingleton<TrayApplication>()
             .AddSingleton<PowerAndSessionMonitor>()
             .AddHostedService(p => p.GetRequiredService<PowerAndSessionMonitor>())

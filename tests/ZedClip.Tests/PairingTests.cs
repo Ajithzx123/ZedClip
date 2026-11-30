@@ -127,9 +127,27 @@ public class PairingTests
         Assert.Empty(_adb.Pairs);
         Assert.Empty(_adb.Connects);
         Assert.Equal(1, _diagnosed.Single().MdnsServiceCount);
+        // Nobody scanned the code, so connection management was never paused.
+        Assert.Equal(0, _host.Begun);
+        Assert.Equal(0, _host.Ended);
+    }
+
+    [Fact]
+    public async Task Pairing_takes_over_only_once_the_code_has_been_scanned()
+    {
+        var service = Create();
+        var credentials = Credentials();
+        var running = service.PairWithQrAsync(credentials, _progress, default);
+        await Task.Delay(50);
+        Assert.Equal(0, _host.Begun);
+
+        PairingSucceeds();
+        ConnectSucceeds();
+        Scanned(credentials);
+
+        Assert.True((await running).Succeeded);
         Assert.Equal(1, _host.Begun);
         Assert.Equal(1, _host.Ended);
-        Assert.Null(_host.Paired);
     }
 
     [Fact]
@@ -170,7 +188,7 @@ public class PairingTests
 
         Assert.Equal(PairingStage.Cancelled, (await running).Stage);
         Assert.Equal("", credentials.Password);
-        Assert.Equal(1, _host.Ended);
+        Assert.Equal(_host.Begun, _host.Ended);
     }
 
     [Fact]
@@ -182,7 +200,7 @@ public class PairingTests
 
         var second = await service.PairWithQrAsync(Credentials(), _progress, default);
         Assert.Equal(PairingStage.Busy, second.Stage);
-        Assert.Equal(1, _host.Begun);
+        Assert.Equal(0, _host.Begun);
 
         await cancel.CancelAsync();
         Assert.Equal(PairingStage.Cancelled, (await first).Stage);

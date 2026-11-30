@@ -3,6 +3,24 @@
 A Windows tray app that copies every new screenshot from your Android phone to your PC over ADB and puts it on the
 clipboard, ready to paste.
 
+## Download and install
+
+1. Download `ZedClip.exe` from the [latest release](https://github.com/Ajithzx123/ZedClip/releases/latest).
+2. Download [Android platform-tools](https://developer.android.com/tools/releases/platform-tools) from Google and
+   unzip it somewhere permanent. ZedClip does not include ADB.
+3. Put `ZedClip.exe` in a permanent folder and run it. No .NET installation or administrator rights are needed.
+   The exe is not code-signed, so Windows may show **Windows protected your PC**; if you trust the download, choose
+   **More info → Run anyway**.
+4. ZedClip appears as a phone icon in the notification area, often behind the **^** arrow. **Left-click** it.
+5. If it says **ADB not found**, click **Set up ADB** and choose the `adb.exe` you unzipped.
+6. On the phone, turn on **Developer options → Wireless debugging**, choose **Pair device with QR code** and scan the
+   code shown in the panel.
+7. Optional: right-click the icon and tick **Start with Windows**.
+
+To find it from the Start menu, right-click `ZedClip.exe` and choose **Pin to Start**.
+
+To update, exit ZedClip, replace the exe and start it again. Settings are kept.
+
 ## What it does
 
 - Watches the phone's screenshot folders while the phone is connected (wireless or USB).
@@ -77,7 +95,23 @@ Plug the phone in with USB debugging on and accept the prompt on the phone. No p
 
 ## Daily use
 
-Take a screenshot, then paste. The tray menu:
+Take a screenshot, then paste.
+
+### The tray panel
+
+**Left-click** the tray icon to open it; click anywhere else to close it.
+
+- **Not connected:** a QR code to scan with *Pair device with QR code*, plus **Reconnect** and **Enter code instead**.
+  Showing the code does not stop reconnection; pairing takes over only once the phone has scanned it. A code that
+  nobody scanned is discarded when the panel closes.
+- **Connected:** **Sync mobile screenshot** copies the newest screenshot on the phone to the clipboard, including one
+  taken while the app was closed or monitoring was paused.
+
+The panel follows the Windows light or dark theme.
+
+### The tray menu
+
+**Right-click** the icon:
 
 | Item | Does |
 |---|---|
@@ -86,7 +120,7 @@ Take a screenshot, then paste. The tray menu:
 | Connect device… | Pairs or connects a phone |
 | Disconnect | Stops watching and reconnecting until you reconnect or restart the app |
 | Pause / Resume monitoring | Screenshots taken while paused are **not** downloaded |
-| Open screenshots folder | Same as double-clicking the icon |
+| Open screenshots folder | Opens the save folder |
 | Copy latest screenshot again | Puts the last download back on the clipboard |
 | Start with Windows | Off by default |
 | Settings… / Open logs folder / Exit | Only **Exit** quits the app |
@@ -167,6 +201,11 @@ If no server is running, the first normal command (such as listing devices) star
 | Clipboard unavailable | Another app held the clipboard. Use **Copy latest screenshot again**. |
 
 ZedClip never changes firewall or network settings for you.
+
+## Licence
+
+[MIT](LICENSE). Components included in the exe keep their own licences: see
+[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 
 ## Known limitations
 
