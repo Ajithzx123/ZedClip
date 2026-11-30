@@ -1,25 +1,57 @@
+<div align="center">
+
 # ZedClip
 
-A Windows tray app that copies every new screenshot from your Android phone to your PC over ADB and puts it on the
-clipboard, ready to paste.
+**Take a screenshot on your phone. Press Ctrl+V on your PC.**
 
-## Download and install
+ZedClip sits in the Windows tray and copies every new Android screenshot to your clipboard, over Wi-Fi or USB.
 
-1. Download `ZedClip.exe` from the [latest release](https://github.com/Ajithzx123/ZedClip/releases/latest).
-2. Download [Android platform-tools](https://developer.android.com/tools/releases/platform-tools) from Google and
-   unzip it somewhere permanent. ZedClip does not include ADB.
-3. Put `ZedClip.exe` in a permanent folder and run it. No .NET installation or administrator rights are needed.
-   The exe is not code-signed, so Windows may show **Windows protected your PC**; if you trust the download, choose
-   **More info → Run anyway**.
-4. ZedClip appears as a phone icon in the notification area, often behind the **^** arrow. **Left-click** it.
-5. If it says **ADB not found**, click **Set up ADB** and choose the `adb.exe` you unzipped.
-6. On the phone, turn on **Developer options → Wireless debugging**, choose **Pair device with QR code** and scan the
-   code shown in the panel.
-7. Optional: right-click the icon and tick **Start with Windows**.
+<a href="https://github.com/Ajithzx123/ZedClip/releases/latest/download/ZedClip.exe">
+  <img src="https://img.shields.io/badge/Download%20for%20Windows-ZedClip.exe-2563EB?style=for-the-badge&logo=windows&logoColor=white" alt="Download ZedClip.exe for Windows" height="48">
+</a>
 
-To find it from the Start menu, right-click `ZedClip.exe` and choose **Pin to Start**.
+Windows 10 or 11 &nbsp;•&nbsp; Android 11 or later for wireless &nbsp;•&nbsp; Free and open source
 
-To update, exit ZedClip, replace the exe and start it again. Settings are kept.
+[All releases](https://github.com/Ajithzx123/ZedClip/releases) &nbsp;|&nbsp; [Setup](#set-it-up-in-3-steps) &nbsp;|&nbsp; [Help](#troubleshooting)
+
+<br>
+
+<table>
+  <tr>
+    <td align="center" valign="top"><img src="docs/images/panel-pair.png" alt="Tray panel showing a pairing QR code" width="260"><br><sub>Scan once to pair</sub></td>
+    <td align="center" valign="top"><img src="docs/images/panel-connected.png" alt="Tray panel showing a connected phone and the sync button" width="260"><br><sub>Connected and syncing</sub></td>
+  </tr>
+</table>
+
+</div>
+
+## Set it up in 3 steps
+
+### 1. Get the two downloads
+
+| Download | What it is |
+|---|---|
+| [**ZedClip.exe**](https://github.com/Ajithzx123/ZedClip/releases/latest/download/ZedClip.exe) | The app. No installer, no .NET to install, no administrator rights. |
+| [**Android platform-tools**](https://developer.android.com/tools/releases/platform-tools) | Google's ADB, which ZedClip uses to talk to your phone. Unzip it somewhere permanent. |
+
+### 2. Start ZedClip
+
+Put `ZedClip.exe` in a permanent folder and run it. Its phone icon appears near the clock, often behind the **^**
+arrow. **Left-click** it. If it says **ADB not found**, click **Set up ADB** and choose the `adb.exe` you unzipped.
+
+> [!NOTE]
+> The exe is not code-signed, so Windows may show **Windows protected your PC**. If you trust the download, choose
+> **More info → Run anyway**.
+
+### 3. Pair your phone
+
+On the phone, turn on **Developer options → Wireless debugging**, choose **Pair device with QR code** and scan the code
+in the panel. Phone and PC must be on the same network.
+
+**Done.** Take a screenshot and paste it anywhere.
+
+Optional: right-click the icon and tick **Start with Windows**. To find ZedClip in the Start menu, right-click the exe
+and choose **Pin to Start**. To update, exit ZedClip, replace the exe and start it again; settings are kept.
 
 ## What it does
 
